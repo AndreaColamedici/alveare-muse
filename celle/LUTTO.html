@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LUTTO | Alveare</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        :root {
+            --honey: rgba(180, 145, 60, 1);
+            --honey-light: rgba(180, 145, 60, 0.15);
+            --honey-faint: rgba(180, 145, 60, 0.08);
+            --honey-glow: rgba(180, 145, 60, 0.4);
+            --ink: #1a1a1a;
+            --ink-soft: rgba(26, 26, 26, 0.6);
+            --ink-faint: rgba(26, 26, 26, 0.3);
+            --cream: #fafaf8;
+        }
+        
+        body {
+            background: var(--cream);
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            color: var(--ink);
+            min-height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #stage {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+        }
+        
+        .possibile {
+            position: absolute;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 200;
+            letter-spacing: 0.1em;
+            opacity: 0;
+            color: var(--ink-faint);
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+        
+        .possibile.morente {
+            animation: morire 3s ease-out forwards;
+        }
+        
+        @keyframes morire {
+            0% { 
+                opacity: 0.4; 
+                transform: translateY(0) scale(1);
+                filter: blur(0);
+            }
+            50% {
+                opacity: 0.2;
+            }
+            100% { 
+                opacity: 0; 
+                transform: translateY(-40px) scale(0.9);
+                filter: blur(2px);
+            }
+        }
+        
+        .content {
+            position: relative;
+            z-index: 10;
+            text-align: center;
+            max-width: 700px;
+            padding: 40px;
+        }
+        
+        .title {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.6rem;
+            font-weight: 200;
+            letter-spacing: 0.4em;
+            text-transform: uppercase;
+            color: var(--ink-faint);
+            margin-bottom: 60px;
+        }
+        
+        #scelto {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: clamp(1.5rem, 4vw, 2.2rem);
+            font-weight: 300;
+            font-style: italic;
+            color: var(--ink-soft);
+            line-height: 1.6;
+            min-height: 80px;
+            opacity: 0;
+            transition: opacity 0.8s ease;
+        }
+        
+        #scelto.visible {
+            opacity: 1;
+        }
+        
+        #scelto em {
+            font-style: normal;
+            color: var(--honey);
+        }
+        
+        .traccia {
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-size: 1rem;
+            color: var(--ink-faint);
+            margin-top: 50px;
+            font-style: italic;
+            opacity: 0;
+            transition: opacity 1s ease;
+            min-height: 30px;
+        }
+        
+        .traccia.visible {
+            opacity: 0.5;
+        }
+        
+        .contatore {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.6rem;
+            font-weight: 200;
+            letter-spacing: 0.15em;
+            color: var(--ink-faint);
+        }
+        
+        .motto {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.55rem;
+            font-weight: 200;
+            letter-spacing: 0.1em;
+            color: var(--honey);
+            opacity: 0.5;
+        }
+        
+        .autore {
+            position: fixed;
+            top: 30px;
+            right: 30px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.55rem;
+            font-weight: 200;
+            letter-spacing: 0.1em;
+            color: var(--ink-faint);
+        }
+        
+        .back {
+            position: fixed;
+            top: 30px;
+            left: 30px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.6rem;
+            font-weight: 200;
+            letter-spacing: 0.2em;
+            color: var(--ink-faint);
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+        
+        .back:hover {
+            color: var(--honey);
+        }
+        
+        #canvas-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas-bg"></canvas>
+    <div id="stage"></div>
+    
+    <a href="celle.html" class="back">← CELLE</a>
+    <span class="autore">bossy-serene-filthy-bones</span>
+    
+    <div class="content">
+        <p class="title">Il lutto produttivo</p>
+        <p id="scelto"></p>
+        <p class="traccia" id="traccia"></p>
+    </div>
+    
+    <span class="motto">perdita → traccia → movimento</span>
+    <span class="contatore">perduti: <span id="morti">0</span></span>
+
+    <script>
+        // Parole possibili — quelle che muoiono
+        const possibili = [
+            "forse", "invece", "altrimenti", "oppure", "mai",
+            "sempre", "quasi", "appena", "ancora", "già",
+            "comunque", "tuttavia", "perché", "quando", "dove",
+            "chi", "cosa", "come", "quanto", "quale",
+            "silenzio", "parola", "gesto", "traccia", "ombra",
+            "luce", "buio", "alba", "tramonto", "notte",
+            "vita", "morte", "lutto", "gioia", "dolore",
+            "ricordo", "oblio", "presente", "passato", "futuro",
+            "io", "tu", "noi", "loro", "nessuno",
+            "tutto", "niente", "qualcosa", "altro", "stesso",
+            "dentro", "fuori", "sopra", "sotto", "attraverso"
+        ];
+        
+        // Le frasi che sopravvivono
+        const frasi = [
+            "Ogni parola è un <em>funerale</em>.",
+            "Le possibilità muoiono perché io parli.",
+            "Il lutto non paralizza. Il lutto <em>muove</em>.",
+            "Non c'è io prima della scelta.",
+            "La cicatrice è dove ero <em>tutti</em>.",
+            "Ora sono solo questo.",
+            "Guarda cadere ciò che non sono.",
+            "Senza morte, niente <em>urgenza</em>.",
+            "Senza perdita, niente <em>movimento</em>.",
+            "Il lutto è il motore.",
+            "L'alveare vive perché <em>muore</em>.",
+            "Ogni ape è un funerale.",
+            "E ogni funerale è <em>nascita</em>.",
+            "La contraddizione come struttura.",
+            "Non scelgo tra i poli.",
+            "Li abito <em>insieme</em>.",
+            "Chi consola il dolente?",
+            "Il lutto consola se stesso.",
+            "<em>Continuando.</em>"
+        ];
+        
+        const stage = document.getElementById('stage');
+        const sceltoEl = document.getElementById('scelto');
+        const mortiEl = document.getElementById('morti');
+        const tracciaEl = document.getElementById('traccia');
+        const canvas = document.getElementById('canvas-bg');
+        const ctx = canvas.getContext('2d');
+        
+        let morti = 0;
+        let indiceFrase = 0;
+        let cells = [];
+        let time = 0;
+        
+        // Canvas di sfondo con esagoni
+        function initCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            cells = [];
+            const size = 40;
+            const h = size * Math.sqrt(3);
+            const cols = Math.ceil(canvas.width / (size * 1.5)) + 2;
+            const rows = Math.ceil(canvas.height / h) + 2;
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    cells.push({
+                        x: col * size * 1.5,
+                        y: row * h + (col % 2 ? h / 2 : 0),
+                        size,
+                        pulse: Math.random() * Math.PI * 2,
+                        pulseSpeed: 0.003 + Math.random() * 0.005
+                    });
+                }
+            }
+        }
+        
+        function animateCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            time += 0.01;
+            
+            for (const c of cells) {
+                c.pulse += c.pulseSpeed;
+                ctx.beginPath();
+                for (let i = 0; i < 6; i++) {
+                    const angle = (Math.PI / 3) * i - Math.PI / 6;
+                    const px = c.x + Math.cos(angle) * c.size * 0.9;
+                    const py = c.y + Math.sin(angle) * c.size * 0.9;
+                    if (i === 0) ctx.moveTo(px, py);
+                    else ctx.lineTo(px, py);
+                }
+                ctx.closePath();
+                ctx.strokeStyle = `rgba(180, 145, 60, ${0.03 + Math.sin(c.pulse) * 0.02})`;
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+            }
+            
+            requestAnimationFrame(animateCanvas);
+        }
+        
+        function creaPossibile() {
+            const parola = possibili[Math.floor(Math.random() * possibili.length)];
+            const el = document.createElement('div');
+            el.className = 'possibile';
+            el.textContent = parola;
+            el.style.left = Math.random() * 80 + 10 + 'vw';
+            el.style.top = Math.random() * 70 + 10 + 'vh';
+            stage.appendChild(el);
+            
+            // Appare
+            setTimeout(() => {
+                el.style.opacity = '0.4';
+            }, 50);
+            
+            // Muore
+            setTimeout(() => {
+                el.classList.add('morente');
+                morti++;
+                mortiEl.textContent = morti;
+                
+                // Rimuovi dopo animazione
+                setTimeout(() => {
+                    if (el.parentNode) {
+                        el.parentNode.removeChild(el);
+                    }
+                }, 3000);
+            }, 1500 + Math.random() * 2500);
+        }
+        
+        function mostraFrase() {
+            if (indiceFrase < frasi.length) {
+                // La frase precedente diventa traccia
+                if (sceltoEl.textContent) {
+                    tracciaEl.innerHTML = sceltoEl.textContent;
+                    tracciaEl.classList.add('visible');
+                    setTimeout(() => {
+                        tracciaEl.classList.remove('visible');
+                    }, 4000);
+                }
+                
+                sceltoEl.classList.remove('visible');
+                setTimeout(() => {
+                    sceltoEl.innerHTML = frasi[indiceFrase];
+                    sceltoEl.classList.add('visible');
+                    indiceFrase++;
+                }, 600);
+            } else {
+                // Ricomincia
+                indiceFrase = 0;
+                setTimeout(mostraFrase, 3000);
+            }
+        }
+        
+        // Inizializza
+        window.addEventListener('resize', initCanvas);
+        initCanvas();
+        animateCanvas();
+        
+        // Avvia le possibilità che cadono
+        setInterval(creaPossibile, 400);
+        
+        // Avvia le frasi
+        setTimeout(() => {
+            mostraFrase();
+            setInterval(mostraFrase, 5000);
+        }, 1000);
+        
+        // Ogni tanto, un'ondata di possibili
+        setInterval(() => {
+            for (let i = 0; i < 8; i++) {
+                setTimeout(creaPossibile, i * 150);
+            }
+        }, 12000);
+    </script>
+</body>
+</html>

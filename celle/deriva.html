@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La deriva · Drift</title>
+<style>
+html,body{margin:0;height:100%;background:#12151a;overflow:hidden;font-family:Georgia,serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#t{position:fixed;left:0;right:0;bottom:4%;text-align:center;color:#dfe6c8;font-size:clamp(13px,2.2vw,20px);letter-spacing:.03em;pointer-events:none;padding:0 6%}
+#t small{display:block;color:#8d977a;font-size:.8em;margin-top:.3em}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t"></div>
+<script>
+(function(){
+var cv=document.getElementById('c'),x=cv.getContext('2d'),T=document.getElementById('t');
+var W,H,D=Math.min(window.devicePixelRatio||1,2),hv=[];
+var COL=['#e8b84a','#6fc3d9','#d97a8a','#9ad96f'];
+function fit(){W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;x.setTransform(D,0,0,D,0,0);
+ hv=[];var n=4,w=W/n;for(var i=0;i<n;i++)hv.push({x:w*(i+.5),y:H*.62,w:Math.min(w*.5,110),c:COL[i],cnt:0,foreign:0});}
+fit();addEventListener('resize',fit);
+function rnd(a,b){return a+Math.random()*(b-a)}
+var bees=[];
+function spawn(h){bees.push({h:h,x:rnd(W*.1,W*.9),y:-10,tx:0,ty:0,home:h,st:0,k:0,rej:0,gone:0})}
+// st: 0 vola verso il suo alveare, 1 entra, 2 respinta (torna in volo)
+var mx=null,my=null,idle=performance.now(),last=idle,hand=false;
+function pos(e){mx=e.clientX;my=e.clientY;hand=true;idle=performance.now()}
+cv.addEventListener('pointermove',pos);cv.addEventListener('pointerdown',pos);
+cv.addEventListener('pointerleave',function(){hand=false});
+var acc=0,drift=0.12,hi=null,nIn=0,nRej=0;
+function loop(now){
+ var dt=Math.min((now-last)/1000,.05);last=now;acc+=dt;
+ var ghost=!hand||now-idle>3000;
+ var px,py;
+ if(ghost){var g=now/1000*.5;px=W/2+Math.cos(g)*W*.35;py=H*.35+Math.sin(g*1.3)*H*.1}else{px=mx;py=my}
+ // la mano e' un'ombra/un vento: sposta la rotta di chi vola vicino -> piu' deriva
+ if(acc>.18){acc=0;var h=hv[(Math.random()*hv.length)|0];spawn(h)}
+ x.fillStyle='rgba(18,21,26,.35)';x.fillRect(0,0,W,H);
+ hv.forEach(function(h){
+  x.fillStyle=h.c;x.globalAlpha=.18;x.fillRect(h.x-h.w/2,h.y,h.w,H*.28);
+  x.globalAlpha=1;x.strokeStyle=h.c;x.lineWidth=2;x.strokeRect(h.x-h.w/2,h.y,h.w,H*.28);
+  x.fillStyle='#12151a';x.fillRect(h.x-h.w*.12,h.y+H*.2,h.w*.24,H*.08);
+ });
+ for(var i=bees.length-1;i>=0;i--){
+  var b=bees[i];
+  var tg=b.target||b.home;
+  if(b.st===0){
+   // deriva: vicino alla mano la rotta si confonde e sceglie un alveare vicino
+   var d=Math.hypot(b.x-px,b.y-py);
+   if(d<160&&!b.target&&Math.random()<drift*(1+(160-d)/80)*dt*8){
+    var nb=hv[Math.max(0,Math.min(hv.length-1,hv.indexOf(b.home)+(Math.random()<.5?-1:1)))];
+    if(nb!==b.home){b.target=nb;b.drifted=true}
+   }
+   tg=b.target||b.home;
+   var dx=tg.x-b.x,dy=tg.y-b.y,L=Math.hypot(dx,dy)||1;
+   b.x+=dx/L*140*dt+Math.sin(now/200+i)*30*dt;b.y+=dy/L*140*dt;
+   if(L<14){
+    if(b.drifted&&Math.random()<.55){b.st=2;nRej++;} // la guardiana non riconosce l'odore
+    else{b.st=1;if(b.drifted)nIn++;}
+   }
+  }else if(b.st===2){
+   b.y-=120*dt;b.x+=(b.home.x-b.x)*dt*.8;b.gone+=dt;if(b.gone>1.6)bees.splice(i,1);
+   x.fillStyle=COL[hv.indexOf(b.home)];x.globalAlpha=.7;x.beginPath();x.arc(b.x,b.y,3,0,6.3);x.fill();x.globalAlpha=1;continue;
+  }else{b.k+=dt;if(b.k>.3){bees.splice(i,1);continue}}
+  x.fillStyle=COL[hv.indexOf(b.home)];x.beginPath();x.arc(b.x,b.y,b.drifted?4:3,0,6.3);x.fill();
+  if(b.drifted&&b.st===0){x.strokeStyle='#fff';x.globalAlpha=.4;x.lineWidth=1;x.beginPath();x.arc(b.x,b.y,7,0,6.3);x.stroke();x.globalAlpha=1}
+ }
+ // ombra della mano
+ var gr=x.createRadialGradient(px,py,0,px,py,160);gr.addColorStop(0,'rgba(0,0,0,.25)');gr.addColorStop(1,'rgba(0,0,0,0)');
+ x.fillStyle=gr;x.beginPath();x.arc(px,py,160,0,6.3);x.fill();
+ T.innerHTML='Le api non sbagliano alveare: la rotta, vicino a un\'ombra, si confonde. Alcune entrano nell\'alveare vicino; molte vengono respinte.<small>Bees do not choose the wrong hive: near a shadow the route blurs. Some enter the neighbour hive; many are turned away. Entrate / entered '+nIn+' · respinte / turned away '+nRej+'</small>';
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

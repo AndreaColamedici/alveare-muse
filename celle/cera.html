@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La cera · Wax — Pervinca</title>
+<style>
+html,body{margin:0;height:100%;background:#120c04;overflow:hidden;font-family:Georgia,serif}
+canvas{display:block;width:100%;height:100%}
+#t{position:fixed;left:16px;bottom:14px;right:16px;color:#e8c46a;font-size:15px;line-height:1.4;opacity:.85;pointer-events:none;text-shadow:0 0 6px #000}
+#t small{display:block;opacity:.7;font-size:13px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="t">Per fare la cera le api si appendono in catena e restano calde: a circa 35 °C la cera sudata si fa lavorabile. La mano è il calore.
+<small>To make wax, bees hang in chains and stay warm: around 35 °C the secreted wax becomes workable. The hand is the warmth.</small></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,D=Math.min(devicePixelRatio||1,2);
+function rs(){W=c.width=innerWidth*D;H=c.height=innerHeight*D}addEventListener('resize',rs);rs();
+const R=()=>Math.min(W,H)/18; // hex radius
+const cells=[];let hand={x:W/2,y:H*0.3,on:false,last:0};
+const bees=[];for(let i=0;i<140;i++)bees.push({x:Math.random()*W,y:Math.random()*H*0.5,vx:0,vy:0});
+function hexAt(px,py){const r=R(),w=r*Math.sqrt(3),h=r*1.5;
+ let row=Math.round(py/h),off=(row%2)?w/2:0,col=Math.round((px-off)/w);
+ return {col,row,x:col*w+off,y:row*h}}
+function key(a){return a.col+','+a.row}
+const map={};
+function build(px,py){const a=hexAt(px,py);const k=key(a);
+ if(!map[k]){const o={col:a.col,row:a.row,x:a.x,y:a.y,g:0};map[k]=o;cells.push(o)}
+ else map[k].g=Math.min(1,map[k].g+0.02)}
+function addTouch(e){const p=e.touches?e.touches[0]:e;hand.x=p.clientX*D;hand.y=p.clientY*D;hand.on=true;hand.last=performance.now()}
+addEventListener('mousemove',addTouch);addEventListener('touchmove',addTouch,{passive:true});addEventListener('touchstart',addTouch,{passive:true});
+let t0=performance.now();
+function frame(now){
+ const t=(now-t0)/1000;
+ if(now-hand.last>3000){hand.on=false;hand.x=W/2+Math.sin(t*.25)*W*.3;hand.y=H*.35+Math.cos(t*.4)*H*.12}
+ x.fillStyle='rgba(18,12,4,.35)';x.fillRect(0,0,W,H);
+ // warm glow
+ const g=x.createRadialGradient(hand.x,hand.y,0,hand.x,hand.y,R()*5);
+ g.addColorStop(0,'rgba(255,170,60,.28)');g.addColorStop(1,'rgba(255,170,60,0)');
+ x.fillStyle=g;x.fillRect(0,0,W,H);
+ // bees: drawn to the heat, then hang and build
+ for(const b of bees){
+  const dx=hand.x-b.x,dy=hand.y-b.y,d=Math.hypot(dx,dy)+1;
+  b.vx+=dx/d*0.6+(Math.random()-.5)*.5;b.vy+=dy/d*0.6+(Math.random()-.5)*.5+0.02;
+  b.vx*=.88;b.vy*=.88;b.x+=b.vx;b.y+=b.vy;
+  if(d<R()*4&&Math.random()<.25)build(b.x,b.y+R()*.4);
+  x.fillStyle='#f0b030';x.beginPath();x.arc(b.x,b.y,2.2*D,0,7);x.fill();
+ }
+ // cells
+ const r=R();
+ for(const k of cells){
+  k.g=Math.min(1,k.g+0.02);
+  const rr=r*.92*k.g;if(rr<1)continue;
+  x.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;x.lineTo(k.x+rr*Math.cos(a),k.y+rr*Math.sin(a))}x.closePath();
+  x.fillStyle='rgba(214,160,50,'+(.15+.25*k.g)+')';x.fill();
+  x.strokeStyle='rgba(255,215,120,'+(.4+.4*k.g)+')';x.lineWidth=1.5*D;x.stroke();
+ }
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script></body></html>

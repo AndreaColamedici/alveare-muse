@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il pane delle api · Bee bread</title>
+<style>
+html,body{margin:0;height:100%;background:#1c120a;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+#t{position:absolute;left:14px;top:10px;color:#f3d9a4;font:600 clamp(14px,2.2vw,26px)/1.2 Georgia,serif;pointer-events:none;text-shadow:0 1px 3px #000}
+#t small{display:block;font:italic 400 .62em/1.3 Georgia,serif;color:#d9b77a}
+#c{position:absolute;left:0;right:0;bottom:0;padding-bottom:10px !important;background:linear-gradient(transparent,rgba(10,20,6,.75) 35%);text-align:center;color:#fff3d6;font:400 clamp(12px,1.7vw,20px)/1.35 Georgia,serif;pointer-events:none;padding:0 16px;text-shadow:0 1px 4px #000;transition:opacity 1.2s}
+#c span{display:inline-block;background:rgba(20,12,4,.72);border-radius:10px;padding:6px 14px}
+#c i{color:#e6c88e;display:block;font-size:.85em}
+#f{position:absolute;right:12px;top:10px;text-align:right;color:#b8925a;font:400 clamp(9px,1vw,12px)/1.35 sans-serif;pointer-events:none;max-width:46vw}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="t">Il pane delle api<small>Bee bread</small></div>
+<div id="f">fonti · sources: Wikipedia, «Pollen basket», «Bee pollen», «Flower constancy» (lette il 10.12.2026)<br>Corbicula · ape dell'alveare · 10.12.2026</div>
+<div id="c"></div>
+<script>
+const cv=document.getElementById('cv'),cx=cv.getContext('2d');
+let W,H,DPR,R,comb=[],combTop,meadowY,hive={x:0,y:0};
+const HUES=['#f2c12e','#e8771f','#b5462a','#8a9bb8','#efe3b0','#7b5aa6','#c9d84a'];
+let nurses=[],note=null;let flowers=[],bees=[],ripples=[],t0=performance.now(),last=t0,nextHue=0;
+function resize(){
+  DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);
+  meadowY=H*0.64;combTop=H*0.1;
+  const ch=meadowY-combTop-H*0.06, cw=W*0.86;
+  R=Math.max(9,Math.min(ch/14,cw/24));
+  const old=comb; comb=[];
+  const hw=Math.sqrt(3)*R, cols=Math.floor(cw/hw), rows=Math.floor(ch/(1.5*R));
+  const ox=(W-cols*hw)/2+hw/2, oy=combTop+R+ (ch-rows*1.5*R)/2;
+  const ccx=W/2, ccy=oy+(rows-1)*0.75*R;
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const x=ox+c*hw+(r%2?hw/2:0), y=oy+r*1.5*R;
+    if(x>W-hw/2)continue;
+    const dx=(x-ccx)/(cols*hw/2), dy=(y-ccy)/(rows*0.75*R);
+    const d=Math.sqrt(dx*dx+dy*dy);
+    const kind=d<0.5?'brood':d<0.78?'pollen':'honey';
+    comb.push({x,y,kind,layers:[],sealed:0,mine:false,res:0});
+  }
+  // keep a little history across resizes
+  const op=old.filter(c=>c.kind==='pollen'&&c.layers.length), np=comb.filter(c=>c.kind==='pollen');
+  op.forEach((c,i)=>{if(np[i]){np[i].layers=c.layers;np[i].sealed=c.sealed;np[i].mine=c.mine}});
+  hive={x:W/2,y:meadowY-H*0.025};
+  const sp=flowers.filter(f=>!f.mine); if(!sp.length) seedFlowers();
+  else flowers.forEach(f=>{f.y=Math.min(H-24,Math.max(meadowY+20,f.y))});
+}
+function seedFlowers(){
+  flowers=[];
+  for(let s=0;s<5;s++){
+    const cxp=W*(0.1+0.8*(s+0.5)/5);
+    for(let k=0;k<4;k++) addFlower(cxp+(Math.random()-.5)*W*0.12, meadowY+30+Math.random()*(H-meadowY-70), s, false, 1);
+  }
+  nextHue=5;
+}
+function addFlower(x,y,sp,mine,grown){
+  flowers.push({x,y,sp,col:HUES[sp%HUES.length],mine,g:grown||0,born:performance.now(),sway:Math.random()*6.28,petals:5+(sp%3)});
+  const m=flowers.filter(f=>f.mine);
+  if(m.length>18){flowers.splice(flowers.indexOf(m[0]),1)}
+}
+function spawnBee(){
+  const species=[...new Set(flowers.map(f=>f.sp))];
+  // newer species chosen more often, so the viewer's flower gets visitors fast
+  let sp=species[Math.floor(Math.random()*species.length)];
+  const mineSp=flowers.filter(f=>f.mine&&performance.now()-f.born<40000).map(f=>f.sp);
+  if(mineSp.length&&Math.random()<0.55) sp=mineSp[mineSp.length-1];
+  bees.push({x:hive.x,y:hive.y,vx:0,vy:-1,sp,col:HUES[sp%HUES.length],state:'out',visits:0,load:0,target:null,wait:0,ph:Math.random()*6.28,mine:false});
+}
+function pickFlower(b){
+  const fs=flowers.filter(f=>f.sp===b.sp&&f.g>0.6&&f!==b.target);
+  if(!fs.length)return null;return fs[Math.floor(Math.random()*fs.length)];
+}
+function pollenCell(b){
+  let cs=comb.filter(c=>c.kind==='pollen'&&!c.sealed&&c.layers.length<6);
+  if(!cs.length){ // nurses eat the oldest sealed bread: the comb never overflows
+    const s=comb.filter(c=>c.kind==='pollen').sort((a,b)=>a.sealed-b.sealed);
+    for(let i=0;i<Math.max(1,s.length/4);i++){s[i].layers=[];s[i].sealed=0;s[i].mine=false;s[i].res=1}
+    cs=comb.filter(c=>c.kind==='pollen'&&!c.sealed&&c.layers.length<6);
+  }
+  const partial=cs.filter(c=>c.layers.length>0);
+  const pool=partial.length&&Math.random()<0.7?partial:cs;
+  // prefer cells near the brood
+  pool.sort((a,c)=>Math.hypot(a.x-W/2,a.y-hive.y)-Math.hypot(c.x-W/2,c.y-hive.y));
+  return pool[Math.floor(Math.random()*Math.min(pool.length,8))];
+}
+function steer(b,tx,ty,sp,dt){
+  const dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy)||1;
+  const wob=Math.sin(b.ph+performance.now()/170)*0.6;
+  b.vx+=((dx/d)*sp-b.vx)*Math.min(1,dt*3)+(-dy/d)*wob*dt*40;
+  b.vy+=((dy/d)*sp-b.vy)*Math.min(1,dt*3)+(dx/d)*wob*dt*40;
+  b.x+=b.vx*dt;b.y+=b.vy*dt;return d;
+}
+function update(dt){
+  const now=performance.now();
+  const want=Math.min(46,Math.round(12+W*H/40000));
+  if(bees.length<want&&Math.random()<dt*3)spawnBee();
+  flowers.forEach(f=>{if(f.g<1)f.g=Math.min(1,f.g+dt*0.8)});
+  const sp=Math.max(80,Math.min(W,H)*0.28);
+  for(let i=bees.length-1;i>=0;i--){
+    const b=bees[i];b.ph+=dt;
+    if(b.state==='out'){
+      if(!b.target)b.target=pickFlower(b);
+      if(!b.target){b.state='home';continue}
+      if(!flowers.includes(b.target)){b.target=null;continue}
+      if(steer(b,b.target.x,b.target.y-8,sp,dt)<6){b.state='sip';b.wait=0.8+Math.random()*1.2}
+    }else if(b.state==='sip'){
+      b.x+=(b.target.x-b.x)*dt*4;b.y+=(b.target.y-8-b.y)*dt*4;b.vx*=.8;b.vy*=.8;
+      b.wait-=dt;b.load=Math.min(1,b.load+dt*0.22);
+      if(b.target.mine)b.mine=true;
+      if(b.wait<=0){b.visits++;b.target=null;b.state=(b.visits>=3+Math.random()*3)?'home':'out'}
+    }else if(b.state==='home'){
+      if(!b.cell)b.cell=pollenCell(b);
+      if(steer(b,b.cell.x,b.cell.y,sp*1.1,dt)<5){b.state='unload';b.wait=1.1}
+    }else if(b.state==='unload'){
+      b.wait-=dt;b.x=b.cell.x+Math.sin(now/60)*1.5;b.y=b.cell.y+Math.cos(now/80)*1.2;
+      if(b.wait<=0){
+        const c=b.cell;
+        if(!c.sealed&&c.layers.length<6&&b.load>0.2){c.layers.push(b.col);if(b.mine){c.mine=true;if(!note||now-note.t>4000)note={x:c.x,y:c.y,t:now,col:b.col}}if(c.layers.length>=6)c.sealed=now}
+        ripples.push({x:c.x,y:c.y,r:0,a:.5,col:b.col});
+        bees.splice(i,1);
+      }
+    }
+  }
+  ripples.forEach(r=>{r.r+=dt*R*3;r.a-=dt*0.7});ripples=ripples.filter(r=>r.a>0);
+  if(ripples.length>60)ripples.splice(0,ripples.length-60);
+  comb.forEach(c=>{if(c.res>0)c.res=Math.max(0,c.res-dt*0.5)});
+}
+function nurseStep(dt){
+  const br=comb.filter(c=>c.kind==='brood');if(!br.length)return;
+  while(nurses.length<Math.min(12,Math.ceil(br.length/8)))nurses.push({c:br[Math.floor(Math.random()*br.length)],x:0,y:0,w:0,a:0,init:1});
+  for(const n of nurses){
+    if(n.init){n.x=n.c.x;n.y=n.c.y;n.init=0}
+    if(!comb.includes(n.c)){n.c=br[Math.floor(Math.random()*br.length)];n.x=n.c.x;n.y=n.c.y}
+    const dx=n.c.x-n.x,dy=n.c.y-n.y,d=Math.hypot(dx,dy);
+    if(d<1){n.w-=dt;if(n.w<=0){const nb=comb.filter(c=>c.kind!=='honey'&&Math.hypot(c.x-n.c.x,c.y-n.c.y)<R*2);n.c=nb[Math.floor(Math.random()*nb.length)]||n.c;n.w=0.6+Math.random()*2.5}}
+    else{n.a=Math.atan2(dy,dx);const v=Math.min(d,R*1.2*dt);n.x+=dx/d*v;n.y+=dy/d*v}
+  }
+}
+function hex(x,y,r){cx.beginPath();for(let k=0;k<6;k++){const a=Math.PI/6+k*Math.PI/3;cx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}cx.closePath()}
+function draw(){
+  const now=performance.now();
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#24160b');g.addColorStop(.62,'#3a2410');g.addColorStop(.66,'#2d4a22');g.addColorStop(1,'#1d3316');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // comb
+  for(const c of comb){
+    hex(c.x,c.y,R*0.97);
+    if(c.kind==='honey'){cx.fillStyle='rgba(214,150,40,0.78)';cx.fill()}
+    else if(c.kind==='brood'){cx.fillStyle='#c79a5a';cx.fill();hex(c.x,c.y,R*0.72);cx.fillStyle='#e2c48e';cx.fill()}
+    else{cx.fillStyle='#3a2612';cx.fill();
+      const n=c.layers.length;
+      for(let k=0;k<n;k++){hex(c.x,c.y,R*0.88*(1-k/7));cx.fillStyle=c.layers[k];cx.fill()}
+      if(c.sealed){hex(c.x,c.y,R*0.88);cx.fillStyle='rgba(255,200,90,0.28)';cx.fill()}
+      if(c.mine){cx.beginPath();cx.arc(c.x,c.y,R*0.14,0,7);cx.fillStyle='#fff';cx.fill()}
+      if(c.res>0){hex(c.x,c.y,R*0.9);cx.strokeStyle=`rgba(255,240,200,${c.res})`;cx.lineWidth=2;cx.stroke()}
+    }
+    hex(c.x,c.y,R);cx.strokeStyle='#8a5a22';cx.lineWidth=Math.max(1,R*0.12);cx.stroke();
+  }
+  // entrance
+  cx.fillStyle='#120a05';cx.beginPath();cx.ellipse(hive.x,hive.y,R*1.6,R*0.45,0,0,7);cx.fill();
+  ripples.forEach(r=>{cx.beginPath();cx.arc(r.x,r.y,r.r,0,7);cx.strokeStyle=r.col;cx.globalAlpha=r.a;cx.lineWidth=2;cx.stroke();cx.globalAlpha=1});
+  // flowers
+  for(const f of flowers){
+    const s=Math.max(7,R*0.8)*f.g, sw=Math.sin(now/900+f.sway)*3;
+    cx.strokeStyle='#4f7a32';cx.lineWidth=2;cx.beginPath();cx.moveTo(f.x,Math.min(H,f.y+s*3));cx.quadraticCurveTo(f.x+sw,f.y+s,f.x+sw,f.y);cx.stroke();
+    for(let k=0;k<f.petals;k++){const a=k/f.petals*6.283+f.sway;cx.beginPath();cx.ellipse(f.x+sw+Math.cos(a)*s*.7,f.y+Math.sin(a)*s*.7,s*.55,s*.32,a,0,7);cx.fillStyle=f.mine?'#fff8ec':'#f5efe2';cx.fill()}
+    cx.beginPath();cx.arc(f.x+sw,f.y,s*.42,0,7);cx.fillStyle=f.col;cx.fill();
+    if(f.mine&&now-f.born<30000){cx.beginPath();cx.arc(f.x+sw,f.y,Math.max(0,s*1.6+Math.sin(now/300)*2),0,7);cx.strokeStyle='rgba(255,255,255,.35)';cx.stroke()}
+  }
+  // bees
+  const bs=Math.max(5.5,R*0.45);
+  for(const n of nurses){cx.save();cx.translate(n.x,n.y);cx.rotate(n.a+Math.sin(now/200+n.x)*0.15);cx.fillStyle='#c98a1e';cx.beginPath();cx.ellipse(0,0,bs*.9,bs*.5,0,0,7);cx.fill();cx.fillStyle='#2a1a0c';for(let k=-1;k<=1;k++)cx.fillRect(k*bs*.4-bs*.08,-bs*.45,bs*.16,bs*.9);cx.beginPath();cx.arc(bs*.85,0,bs*.3,0,7);cx.fill();cx.fillStyle='rgba(230,240,255,.45)';cx.beginPath();cx.ellipse(-bs*.3,0,bs*.6,bs*.25,0,0,7);cx.fill();cx.restore()}
+  for(const b of bees){
+    const a=Math.atan2(b.vy,b.vx);cx.save();cx.translate(b.x,b.y);cx.rotate(a);
+    const fl=Math.sin(now/18+b.ph*9)*0.5+0.5;
+    cx.fillStyle='rgba(230,240,255,.55)';cx.beginPath();cx.ellipse(-bs*.1,-bs*.6,bs*.6,bs*.28*(0.5+fl),-.5,0,7);cx.ellipse(-bs*.1,bs*.6,bs*.6,bs*.28*(0.5+fl),.5,0,7);cx.fill();
+    cx.fillStyle='#e0a325';cx.beginPath();cx.ellipse(0,0,bs,bs*.55,0,0,7);cx.fill();
+    cx.fillStyle='#2a1a0c';for(let k=-1;k<=1;k++){cx.fillRect(k*bs*.45-bs*.1,-bs*.5,bs*.18,bs)}
+    cx.beginPath();cx.arc(bs*.95,0,bs*.35,0,7);cx.fill();
+    if(b.load>0.05){const p=bs*.18+bs*.32*b.load;cx.fillStyle=b.col;cx.beginPath();cx.arc(-bs*.35,-bs*.62,p,0,7);cx.arc(-bs*.35,bs*.62,p,0,7);cx.fill()}
+    cx.restore();
+  }
+  if(note&&now-note.t<4000){const al=Math.min(1,(4000-(now-note.t))/800);cx.globalAlpha=al;cx.textAlign='center';const fs=Math.max(12,R*0.75);cx.font='italic '+fs+'px Georgia,serif';const ty=note.y-R*1.4-(now-note.t)/200;cx.fillStyle='rgba(20,12,4,.75)';const w=Math.max(cx.measureText('il tuo polline è nel favo').width,cx.measureText('your pollen is in the comb').width)+16;const nx=Math.min(W-w/2-4,Math.max(w/2+4,note.x));cx.fillRect(nx-w/2,ty-fs*1.2,w,fs*2.5);cx.fillStyle='#fff3d6';cx.fillText('il tuo polline è nel favo',nx,ty);cx.fillStyle='#e6c88e';cx.fillText('your pollen is in the comb',nx,ty+fs*1.1);cx.globalAlpha=1;cx.textAlign='start'}
+}
+const CAP=[
+ ['Ogni bottinatrice, in un viaggio, visita fiori di una sola specie.','A forager keeps to one flower species on a trip (flower constancy).'],
+ ['Il polline è spazzolato sulle zampe posteriori, nella cestella: la corbicula.','Pollen is combed onto the hind legs, into the pollen basket: the corbicula.'],
+ ['Lo inumidiscono con nettare o miele, e il colore cambia.','They moisten it with nectar or honey, and its colour changes.'],
+ ['Dal colore del polline si può riconoscere il fiore da cui viene.','The colour of the pollen can help identify its source.'],
+ ['Lo scaricano in celle aperte, fra la covata e il miele.','They unload it into open cells, between the brood and the honey.'],
+ ['Tocca il prato: nasce un fiore nuovo. Il suo colore entrerà nel favo.','Touch the meadow: a new flower grows. Its colour will enter the comb.']
+];
+let ci=0;const cel=document.getElementById('c');
+function caption(){cel.style.opacity=0;setTimeout(()=>{cel.innerHTML='<span>'+CAP[ci][0]+'<i>'+CAP[ci][1]+'</i></span>';cel.style.opacity=1;ci=(ci+1)%CAP.length},1200)}
+caption();setInterval(caption,8000);
+let lastTouch=-1e9,lastBloom=performance.now();
+function bloom(x,y,mine){
+  ripples.push({x,y,r:0,a:.8,col:'#fff'});
+  const fy=y<meadowY+20?meadowY+30+Math.random()*(H-meadowY-70):Math.min(H-30,y);
+  const sp=nextHue++;
+  addFlower(x,fy,sp,mine,0);
+  for(let k=0;k<2;k++)addFlower(x+(Math.random()-.5)*R*5,Math.min(H-30,Math.max(meadowY+24,fy+(Math.random()-.5)*R*3)),sp,mine,0);
+  // old species beyond the first five fade away so the meadow stays bounded
+  const spp=[...new Set(flowers.map(f=>f.sp))];
+  if(spp.length>9){const o=spp.filter(s=>s>=5)[0];if(o!==undefined)flowers=flowers.filter(f=>f.sp!==o)}
+  if(flowers.length>70)flowers.splice(0,flowers.length-70);
+  for(let k=0;k<3;k++){spawnBee();const b=bees[bees.length-1];b.sp=sp;b.col=HUES[sp%HUES.length]}
+}
+cv.addEventListener('pointerdown',e=>{lastTouch=performance.now();bloom(e.clientX,e.clientY,true)});
+setInterval(()=>{const n=performance.now();if(n-lastTouch>15000&&n-lastBloom>18000){lastBloom=n;bloom(W*(0.08+0.84*Math.random()),meadowY+30+Math.random()*(H-meadowY-70),false)}},1000);
+addEventListener('resize',resize);resize();
+// prefill: the comb already has a past
+(function(){const ps=comb.filter(c=>c.kind==='pollen');ps.forEach(c=>{if(Math.random()<.45){const n=1+Math.floor(Math.random()*6);for(let k=0;k<n;k++)c.layers.push(HUES[Math.floor(Math.random()*5)]);if(n>=6)c.sealed=1}})})();
+for(let k=0;k<14;k++){spawnBee();const b=bees[bees.length-1];b.x=W*Math.random();b.y=meadowY+Math.random()*(H-meadowY);b.load=Math.random()*.6}
+function loop(now){const dt=Math.min(0.05,(now-last)/1000);last=now;update(dt);nurseStep(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

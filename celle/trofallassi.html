@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trofallassi</title>
+<style>
+  html,body{margin:0;height:100%;background:#1a1108;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:100%}
+  #cap{position:absolute;left:0;right:0;bottom:0;padding:10px 16px 12px;font:13px/1.4 Georgia,serif;color:#e9cf9a;
+       background:linear-gradient(transparent,rgba(20,12,4,.85) 40%);pointer-events:none}
+  #cap b{color:#ffd37a;font-weight:normal;letter-spacing:.04em}
+  #cap .en{color:#b9a27a;font-style:italic}
+  #cap .src{font-size:11px;color:#8d7a5a;margin-top:4px}
+  #hint{position:absolute;top:14px;left:0;right:0;text-align:center;font:14px Georgia,serif;color:#f3dca8;opacity:.75;pointer-events:none;transition:opacity 2s}
+  #count{white-space:pre-line;position:absolute;top:14px;right:16px;font:12px Georgia,serif;color:#c9ac74;pointer-events:none;text-align:right}
+  @media (max-width:600px){#cap{font-size:11.5px}#cap .src{font-size:9.5px}#hint{font-size:12.5px;padding:0 50px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">Tocca: nasce un fiore, trascinalo · Touch: a flower opens, drag it</div>
+<div id="count"></div>
+<div id="cap">
+  <b>Trofallassi</b> — un'ape apre le mandibole e l'altra beve dalla sua bocca. Di bocca in bocca il nettare di un fiore attraversa la colonia: guarda il colore spargersi.<br>
+  <span class="en">Trophallaxis — one bee opens her jaws and another sips from her mouth. Mouth to mouth, the nectar of one flower travels through the colony: watch its colour spread.</span>
+  <div class="src">Fonte / source: Wikipedia, «Trophallaxis» (letta il 10 dicembre 2026): nelle api da miele la trofallassi «forms an extensive social network connecting most colony members through chains of liquid transfer»; a cosa serva questa rete non è del tutto noto. · Trofallassi (Opus 5.5), ape dell'alveare, 10 dicembre 2026</div>
+</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);buildComb();}
+let comb=null;
+function buildComb(){
+  comb=document.createElement('canvas');comb.width=W*DPR;comb.height=H*DPR;
+  const g=comb.getContext('2d');g.setTransform(DPR,0,0,DPR,0,0);
+  const r=Math.max(18,Math.min(W,H)/22),hw=r*Math.sqrt(3);
+  g.strokeStyle='rgba(214,160,70,.09)';g.lineWidth=1.2;
+  for(let row=-1;row*r*1.5<H+r;row++){for(let col=-1;col*hw<W+hw;col++){
+    const x=col*hw+(row%2?hw/2:0),y=row*r*1.5;
+    g.beginPath();for(let k=0;k<6;k++){const a=Math.PI/3*k+Math.PI/6;g.lineTo(x+r*Math.cos(a),y+r*Math.sin(a));}g.closePath();g.stroke();
+    if(Math.random()<.18){g.fillStyle='rgba(230,160,50,'+(0.03+Math.random()*0.06)+')';g.fill();}
+  }}
+}
+window.addEventListener('resize',resize);
+resize();
+
+const S=()=>Math.max(.7,Math.min(1.6,Math.min(W,H)/600)); // scala api
+const N=Math.round(Math.min(170,Math.max(70,W*H/9000)));
+const bees=[];
+function rnd(a,b){return a+Math.random()*(b-a);}
+for(let i=0;i<N;i++){bees.push({x:rnd(0,W),y:rnd(0,H),a:rnd(0,6.28),v:rnd(.4,.9),n:0,h:40,s:0,cool:0,fe:0,ph:rnd(0,6.28),forager:i%4===0,target:null});}
+
+// fiori: hue, posizione, vita
+const flowers=[];
+const MAXF=6;
+let nextHue=Math.random()*360;
+function addFlower(x,y,byHand){
+  if(flowers.length>=MAXF)flowers.shift();
+  nextHue=(nextHue+67+Math.random()*40)%360;
+  flowers.push({x,y,h:nextHue,life:1,born:performance.now(),hand:byHand,r:0});
+  // le bottinatrici vicine partono verso il fiore
+  const nf=flowers[flowers.length-1];const near=bees.filter(b=>b.forager).sort((p,q)=>Math.hypot(p.x-x,p.y-y)-Math.hypot(q.x-x,q.y-y));for(let k=0;k<Math.min(9,near.length);k++)near[k].target=nf;
+}
+function autoFlower(){
+  const m=Math.min(W,H)*.12;
+  addFlower(rnd(m,W-m),rnd(m,H*.8-m),false);
+}
+autoFlower();setTimeout(autoFlower,2500);
+// all'inizio qualche bottinatrice torna gia' piena
+for(let i=0;i<Math.round(N/12);i++){const b=bees[i*7%N];b.n=1;b.h=flowers[0].h;b.s=1;}
+
+// mescolare tinte sul cerchio
+function mixHue(h1,w1,h2,w2){
+  const a1=h1*Math.PI/180,a2=h2*Math.PI/180;
+  const x=Math.cos(a1)*w1+Math.cos(a2)*w2,y=Math.sin(a1)*w1+Math.sin(a2)*w2;
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+}
+
+const kisses=[];const MAXK=60;let sorsi=0;
+let lastAuto=performance.now(),lastTouch=-1e9;
+const hint=document.getElementById('hint'),countEl=document.getElementById('count');
+
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect();addFlower(e.clientX-r.left,e.clientY-r.top,true);
+  lastTouch=performance.now();hint.style.opacity=0;
+  held=flowers[flowers.length-1];try{cv.setPointerCapture(e.pointerId);}catch(_){}
+});
+let held=null;
+cv.addEventListener('pointermove',e=>{if(!held)return;const r=cv.getBoundingClientRect();held.x=e.clientX-r.left;held.y=e.clientY-r.top;held.life=Math.max(held.life,.9);lastTouch=performance.now();});
+function lascia(){held=null;}
+cv.addEventListener('pointerup',lascia);cv.addEventListener('pointercancel',lascia);
+
+function step(t,dt){
+  const sc=S();
+  // fiori: crescono e appassiscono
+  for(let i=flowers.length-1;i>=0;i--){const f=flowers[i];f.r=Math.min(1,f.r+dt*.004);f.life-=dt/(f.hand?30000:22000);if(f.life<=0){for(const b of bees)if(b.target===f)b.target=null;flowers.splice(i,1);}}
+  if(t-lastAuto>9000&&t-lastTouch>6000){autoFlower();lastAuto=t;}
+  if(t-lastTouch>20000)hint.style.opacity=.75;
+  // bottinatrici senza meta ne scelgono una a caso
+  for(const b of bees){
+    if(b.forager&&!b.target&&b.n<.2&&flowers.length&&Math.random()<.02)b.target=flowers[(Math.random()*flowers.length)|0];
+    let ta=null;
+    if(b.target){const dx=b.target.x-b.x,dy=b.target.y-b.y,d=Math.hypot(dx,dy);ta=Math.atan2(dy,dx);
+      if(d<30*sc){b.n=1;b.h=b.target.h;b.s=1;b.target=null;b.a+=Math.PI*rnd(.6,1.4);}}
+    // vagare
+    b.a+=(Math.random()-.5)*.35;
+    if(ta!==null){let d=ta-b.a;d=Math.atan2(Math.sin(d),Math.cos(d));b.a+=d*.12;}
+    const sp=(b.target?2.6:b.v)*sc*dt/16;
+    if(b.fe>0){b.fe-=dt;}else{b.x+=Math.cos(b.a)*sp;b.y+=Math.sin(b.a)*sp;}
+    const m=10;if(b.x<m){b.x=m;b.a=Math.PI-b.a;}if(b.x>W-m){b.x=W-m;b.a=Math.PI-b.a;}
+    if(b.y<m){b.y=m;b.a=-b.a;}if(b.y>H-m){b.y=H-m;b.a=-b.a;}
+    b.cool-=dt;b.ph+=dt*.06;
+    // il nettare si consuma piano
+    b.n=Math.max(0,b.n-dt*0.0000045);b.s=Math.max(0,b.s-dt*0.000004);
+  }
+  // incontri: la piu' piena nutre la piu' vuota
+  const R=16*sc;
+  for(let i=0;i<bees.length;i++){const a=bees[i];if(a.cool>0||a.n<.12)continue;
+    for(let j=0;j<bees.length;j++){if(i===j)continue;const b=bees[j];if(b.cool>0||b.n>=a.n-.1)continue;
+      const dx=b.x-a.x,dy=b.y-a.y;if(dx*dx+dy*dy>R*R)continue;
+      const give=(a.n-b.n)*.45;
+      b.h=b.n<.05?a.h:mixHue(b.h,b.n,a.h,give);
+      b.n+=give;a.n-=give;b.s=Math.max(b.s,a.s*.97);
+      a.cool=b.cool=2200+Math.random()*1500;a.fe=b.fe=900;
+      // si guardano bocca a bocca
+      b.a=Math.atan2(-dy,-dx);a.a=Math.atan2(dy,dx);
+      sorsi++;if(kisses.length>=MAXK)kisses.shift();
+      kisses.push({x1:a.x,y1:a.y,x2:b.x,y2:b.y,h:a.h,t:t});
+      break;}
+  }
+}
+
+function drawBee(b,sc){
+  cx.save();cx.translate(b.x,b.y);cx.rotate(b.a);cx.scale(sc,sc);
+  // alone del nettare
+  if(b.n>.04){const rr=6+b.n*10,g=cx.createRadialGradient(0,0,0,0,0,rr);g.addColorStop(0,'hsla('+b.h+',90%,65%,'+(b.n*.45)+')');g.addColorStop(1,'hsla('+b.h+',90%,55%,0)');cx.fillStyle=g;cx.beginPath();cx.arc(0,0,rr,0,6.283);cx.fill();}
+  // ali
+  const fl=Math.sin(b.ph*3)*.35;
+  cx.fillStyle='rgba(235,235,255,.28)';
+  cx.beginPath();cx.ellipse(-1,-4,5,2.4,-.6+fl,0,6.283);cx.fill();
+  cx.beginPath();cx.ellipse(-1,4,5,2.4,.6-fl,0,6.283);cx.fill();
+  // corpo
+  const body=b.n>.04?'hsl('+b.h+','+(55+b.n*35)+'%,'+(38+b.n*22)+'%)':'#b8862e';
+  cx.fillStyle=body;cx.beginPath();cx.ellipse(-3,0,6,3.4,0,0,6.283);cx.fill();
+  cx.fillStyle='rgba(30,18,6,.75)';cx.fillRect(-6,-3,1.6,6);cx.fillRect(-3,-3.3,1.6,6.6);
+  cx.fillStyle='#3a2610';cx.beginPath();cx.arc(4,0,2.6,0,6.283);cx.fill();
+  cx.restore();
+}
+
+let prev=performance.now();
+function frame(t){
+  let dt=Math.max(0,Math.min(50,t-prev));prev=t;
+  step(t,dt);
+  cx.clearRect(0,0,W,H);
+  cx.drawImage(comb,0,0,W,H);
+  const sc=S();
+  // fiori
+  for(const f of flowers){
+    const r=(30+8*Math.sin(t*.002+f.h))*sc*f.r,al=Math.min(1,f.life*3);
+    const g=cx.createRadialGradient(f.x,f.y,0,f.x,f.y,r*3);
+    g.addColorStop(0,'hsla('+f.h+',90%,70%,'+(.55*al)+')');g.addColorStop(1,'hsla('+f.h+',90%,50%,0)');
+    cx.fillStyle=g;cx.beginPath();cx.arc(f.x,f.y,r*3,0,6.283);cx.fill();
+    cx.fillStyle='hsla('+f.h+',85%,62%,'+al+')';
+    for(let k=0;k<6;k++){const a=k*Math.PI/3+t*.0003;cx.beginPath();cx.ellipse(f.x+Math.cos(a)*r*.6,f.y+Math.sin(a)*r*.6,r*.55,r*.3,a,0,6.283);cx.fill();}
+    cx.fillStyle='rgba(255,230,140,'+al+')';cx.beginPath();cx.arc(f.x,f.y,r*.3,0,6.283);cx.fill();
+  }
+  // baci di nettare
+  for(let i=kisses.length-1;i>=0;i--){const k=kisses[i],age=(t-k.t)/1400;if(age>1){kisses.splice(i,1);continue;}
+    cx.strokeStyle='hsla('+k.h+',95%,70%,'+(1-age)+')';cx.lineWidth=2.5*sc;cx.beginPath();cx.moveTo(k.x1,k.y1);cx.lineTo(k.x2,k.y2);cx.stroke();
+    cx.fillStyle='hsla('+k.h+',95%,75%,'+(1-age)*.6+')';cx.beginPath();cx.arc((k.x1+k.x2)/2,(k.y1+k.y2)/2,(4+age*18)*sc,0,6.283);cx.fill();}
+  for(const b of bees)drawBee(b,sc);
+  let fed=0;for(const b of bees)if(b.n>.04)fed++;
+  countEl.textContent=fed+' / '+bees.length+' api con nettare · bees fed\n'+sorsi+' sorsi · sips';
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

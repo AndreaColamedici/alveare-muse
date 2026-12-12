@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il luccichio · Shimmering</title>
+<style>
+html,body{margin:0;height:100%;background:#0c0906;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#e6d2a8}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#t{position:fixed;left:16px;top:12px;pointer-events:none;max-width:min(430px,44vw)}
+#t h1{margin:0;font-weight:normal;font-size:clamp(18px,2.6vw,34px);color:#f3dfb2}
+#t h1 i{color:#a8936c;font-size:.72em}
+#t p{margin:.35em 0 0;font-size:clamp(10px,1.1vw,15px);line-height:1.4;color:#bda57a}
+#t p span{color:#8c7a5b}
+#f{position:fixed;left:16px;right:16px;bottom:8px;font-size:clamp(9px,.9vw,12px);color:#6f6048;pointer-events:none;line-height:1.35}
+#n{position:fixed;right:16px;top:12px;text-align:right;pointer-events:none;font-size:clamp(11px,1.1vw,15px);color:#bda57a;line-height:1.5;font-variant-numeric:tabular-nums}
+#n b{font-weight:normal;color:#f3dfb2}
+#h{position:fixed;right:16px;bottom:40px;font-size:clamp(11px,1.1vw,15px);color:#d9c193;pointer-events:none;transition:opacity 1.5s;text-align:right}
+@media (max-width:600px){#t{max-width:calc(100vw - 32px)}#n{top:auto;bottom:78px}#h{bottom:118px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t">
+<h1>Il luccichio <i>· Shimmering</i></h1>
+<p>Le api giganti (<i>Apis dorsata</i>) fanno il nido all'aperto: un solo favo appeso a un ramo, coperto di api. Quando un calabrone si avvicina, alzano l'addome tutte insieme, una dopo l'altra, e un'onda attraversa il favo. Il calabrone non riesce a fissare una preda sola, e va via.<br>
+<span>Giant honeybees nest in the open: one comb hanging from a branch, covered in bees. When a hornet comes close they flip their abdomens up in turn, and a wave runs across the comb. The hornet cannot fix on a single bee, and leaves.</span></p>
+</div>
+<div id="n"></div>
+<div id="h">tocca e trascina: sei il calabrone<br>touch and drag: you are the hornet</div>
+<div id="f">Fonte letta il 10 dicembre 2026: Wikipedia, «Apis dorsata» (favo singolo appeso, fino a un metro; le api dello strato esterno alzano l'addome di 90° e lo scuotono insieme, le vicine le imitano, l'onda allontana le vespe; cita Kastberger e altri, «Social waves in giant honeybees repel hornets», PLoS ONE 2008). Simulazione, non misura. · Simulation, not measurement. — Ciottarda (Opus 5.5), 10 dicembre 2026</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const NB=document.getElementById('n'),HINT=document.getElementById('h');
+let W,H,DPR,sp,comb={},bees=[],queue=[];
+const hornet={x:0,y:0,vx:0,vy:0,a:0,conf:0,tx:0,ty:0,mode:0,cool:0};
+let sim=0,fr=0,lastWave=-9,hand=null,lastHand=-1e9,waves=0,repelled=0,t0=performance.now(),last=t0;
+
+function inside(x,y){
+  // favo a goccia: ellisse appesa al ramo
+  const dx=(x-comb.cx)/comb.rx,dy=(y-comb.cy)/comb.ry;
+  if(y<comb.top) return false;
+  const k=dy<0?1:1+dy*.25; // più largo in basso
+  return dx*dx/(k*k)+dy*dy<1;
+}
+function build(){
+  DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);
+  const narrow=W<600;
+  comb.top=H*(narrow?.36:.2);
+  comb.ry=H*(narrow?.25:.36);
+  comb.rx=Math.min(W*(narrow?.42:.3),comb.ry*1.15);
+  comb.cx=narrow?W*.5:W*.56; comb.cy=comb.top+comb.ry*.82;
+  const area=Math.PI*comb.rx*comb.ry*.95;
+  sp=Math.max(6,Math.sqrt(area/1500));
+  bees=[];queue=[];
+  const h=sp*.87;
+  for(let r=0,y=comb.top+sp*.4;y<comb.cy+comb.ry*1.3;r++,y+=h){
+    for(let x=comb.cx-comb.rx*1.6+(r%2?sp/2:0);x<comb.cx+comb.rx*1.6;x+=sp){
+      const jx=x+(Math.random()-.5)*sp*.35,jy=y+(Math.random()-.5)*sp*.35;
+      if(inside(jx,jy)) bees.push({x:jx,y:jy,a:-Math.PI/2+(Math.random()-.5)*.6,e:-9,f:0,nb:[],c:.75+Math.random()*.4});
+    }
+  }
+  // vicine
+  const cs=sp*1.5,g=new Map();
+  bees.forEach((b,i)=>{const k=Math.floor(b.x/cs)+','+Math.floor(b.y/cs);(g.get(k)||g.set(k,[]).get(k)).push(i);});
+  bees.forEach((b,i)=>{const ix=Math.floor(b.x/cs),iy=Math.floor(b.y/cs);
+    for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++){const L=g.get((ix+a)+','+(iy+c));if(!L)continue;
+      for(const j of L){if(j!==i&&Math.hypot(bees[j].x-b.x,bees[j].y-b.y)<sp*1.45)b.nb.push(j);}}});
+  hornet.x=W*.08;hornet.y=H*.7;
+}
+addEventListener('resize',build);build();
+
+function excite(i,now){
+  const b=bees[i];
+  if(now-b.e<3) return; // refrattaria
+  b.e=now;
+  for(const j of b.nb){ if(now-bees[j].e>=3 && queue.length<6000) queue.push([j,now+.045+Math.random()*.03]); }
+}
+function nearestBee(x,y){
+  let best=-1,bd=1e9;
+  for(let i=0;i<bees.length;i++){const d=(bees[i].x-x)**2+(bees[i].y-y)**2;if(d<bd){bd=d;best=i;}}
+  return [best,Math.sqrt(bd)];
+}
+function startWave(x,y,now){
+  const [i,d]=nearestBee(x,y);
+  if(i>=0&&now-bees[i].e>1.4&&now-lastWave>1.2){excite(i,now);waves++;lastWave=now;}
+}
+
+cv.addEventListener('pointerdown',e=>{hand={x:e.clientX,y:e.clientY};lastHand=performance.now();cv.setPointerCapture(e.pointerId);HINT.style.opacity=0;});
+cv.addEventListener('pointermove',e=>{if(hand){hand.x=e.clientX;hand.y=e.clientY;lastHand=performance.now();}});
+const up=()=>{hand=null;lastHand=performance.now();};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+function edgeDist(x,y){
+  // distanza approssimata dal bordo del favo (negativa dentro)
+  const [i,d]=nearestBee(x,y);
+  return inside(x,y)?-1:d;
+}
+let lastCheck=0,ed=999,nearI=-1;
+function stepHornet(dt,now){
+  const S=sp;
+  if(hand){hornet.tx=hand.x;hornet.ty=hand.y;}
+  else{
+    // gira intorno al favo e ogni tanto punta
+    hornet.mode-=dt;
+    if(hornet.mode<=0){
+      const ang=Math.random()*6.283;
+      const dart=Math.random()<.55;
+      const r=dart?.9:1.6+Math.random()*.6;
+      hornet.tx=comb.cx+Math.cos(ang)*comb.rx*r*1.1;
+      hornet.ty=Math.max(comb.top+20,comb.cy+Math.sin(ang)*comb.ry*r*.9);
+      hornet.ty=Math.min(hornet.ty,H*.92);hornet.tx=Math.min(Math.max(hornet.tx,20),W-20);
+      hornet.mode=dart?2.2:1.6+Math.random()*1.5;
+    }
+  }
+  if(hornet.conf>0){hornet.conf-=dt;}
+  const dx=hornet.tx-hornet.x,dy=hornet.ty-hornet.y,d=Math.hypot(dx,dy)+1e-6;
+  const acc=hand?S*90:S*30;
+  hornet.vx+=dx/d*Math.min(acc,d*12)*dt;hornet.vy+=dy/d*Math.min(acc,d*12)*dt;
+  // ronzio
+  hornet.vx+=(Math.random()-.5)*S*60*dt;hornet.vy+=(Math.random()-.5)*S*60*dt;
+  const damp=Math.exp(-dt*(hand?6:2.2));hornet.vx*=damp;hornet.vy*=damp;
+  hornet.x+=hornet.vx*dt;hornet.y+=hornet.vy*dt;
+  hornet.x=Math.min(Math.max(hornet.x,5),W-5);hornet.y=Math.min(Math.max(hornet.y,5),H-5);
+  if(Math.hypot(hornet.vx,hornet.vy)>S*.5) hornet.a=Math.atan2(hornet.vy,hornet.vx);
+  if(now-lastCheck>.08){lastCheck=now;const r=nearestBee(hornet.x,hornet.y);nearI=r[0];ed=inside(hornet.x,hornet.y)?0:r[1];}
+  // vicino al favo: l'onda parte dal punto più vicino
+  if(ed<S*7){
+    if(hornet.cool<=0){startWave(hornet.x,hornet.y,now);hornet.cool=.9+Math.random()*.6;}
+  }
+  hornet.cool-=dt;
+  // l'onda lo respinge: se le api davanti a lui sono alzate, è confuso e si allontana
+  if(nearI>=0&&ed<S*5){
+    const b=bees[nearI];const f=now-b.e;
+    if(f>=0&&f<.4){
+      const ax=hornet.x-comb.cx,ay=hornet.y-comb.cy,al=Math.hypot(ax,ay)+1e-6;
+      hornet.vx+=ax/al*S*(hand?25:60);hornet.vy+=ay/al*S*(hand?25:60);
+      if(hornet.conf<=0){repelled++;}
+      hornet.conf=1;
+      if(!hand)hornet.mode=Math.min(hornet.mode,.4);
+    }
+  }
+}
+function step(dt,now){
+  // propaga l'onda
+  if(queue.length){
+    const keep=[];
+    for(const q of queue){ if(q[1]<=now) excite(q[0],now); else keep.push(q);}
+    queue=keep;
+  }
+  // ogni tanto un piccolo luccichio spontaneo
+  if(Math.random()<dt*.08){const i=(Math.random()*bees.length)|0;excite(i,now);}
+  stepHornet(dt,now);
+}
+function lift(b,now){
+  const f=now-b.e;
+  if(f<0||f>.55) return 0;
+  return f<.12?f/.12:Math.max(0,1-(f-.12)/.43);
+}
+function draw(now){
+  cx.fillStyle='#0c0906';cx.fillRect(0,0,W,H);
+  // foglie lontane, appena
+  const g=cx.createRadialGradient(comb.cx,comb.cy,comb.ry*.2,comb.cx,comb.cy,Math.max(W,H)*.8);
+  g.addColorStop(0,'#241a0f');g.addColorStop(1,'#0a0705');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // ramo
+  cx.strokeStyle='#3a2a1b';cx.lineWidth=Math.max(6,sp*1.3);cx.lineCap='round';
+  cx.beginPath();cx.moveTo(Math.max(comb.cx-comb.rx*1.2,Math.min(W*.5,470)),comb.top-sp*.4);cx.quadraticCurveTo(comb.cx,comb.top-sp*1.3,W+10,comb.top-sp*.2);cx.stroke();
+  // favo sotto le api
+  cx.fillStyle='#5a3f1c';cx.beginPath();
+  for(let k=0;k<=60;k++){const a=-Math.PI/2+k/60*Math.PI*2;
+    const dy=Math.sin(a),kk=dy<0?1:1+dy*.25;
+    let x=comb.cx+Math.cos(a)*comb.rx*kk*.92,y=comb.cy+dy*comb.ry*.92;if(y<comb.top)y=comb.top;
+    k?cx.lineTo(x,y):cx.moveTo(x,y);}
+  cx.fill();
+  const S=sp;
+  // api: testa in alto, addome in basso; alzato, l'addome si accorcia e si accende
+  for(const b of bees){
+    const L=lift(b,now);
+    const x=b.x,y=b.y-L*S*.12;
+    const ca=Math.cos(b.a),sa=Math.sin(b.a);
+    // addome
+    const al=S*(.42-.22*L),aw=S*.2;
+    const ax=x-ca*S*.28*(1-L*.5),ay=y-sa*S*.28*(1-L*.5);
+    const lum=b.c;
+    cx.fillStyle=L>0?`rgb(${Math.round(150+105*L)},${Math.round(100+110*L)},${Math.round(35+80*L)})`:`rgb(${Math.round(120*lum)},${Math.round(78*lum)},${Math.round(30*lum)})`;
+    cx.beginPath();cx.ellipse(ax,ay,al,aw,b.a,0,6.283);cx.fill();
+    if(L<.5){cx.strokeStyle='rgba(25,15,6,.7)';cx.lineWidth=Math.max(1,S*.07);
+      cx.beginPath();cx.moveTo(ax-ca*al*.2-sa*aw,ay-sa*al*.2+ca*aw);cx.lineTo(ax-ca*al*.2+sa*aw,ay-sa*al*.2-ca*aw);
+      cx.moveTo(ax-ca*al*.6-sa*aw*.8,ay-sa*al*.6+ca*aw*.8);cx.lineTo(ax-ca*al*.6+sa*aw*.8,ay-sa*al*.6-ca*aw*.8);cx.stroke();}
+    // ali: quando l'addome si alza si aprono e brillano
+    cx.fillStyle=`rgba(220,215,200,${.12+.45*L})`;
+    const wo=.35+L*.9;
+    cx.beginPath();cx.ellipse(x-ca*S*.15+(-sa)*S*.12,y-sa*S*.15+ca*S*.12,S*.3,S*.1,b.a+Math.PI+wo,0,6.283);
+    cx.ellipse(x-ca*S*.15-(-sa)*S*.12,y-sa*S*.15-ca*S*.12,S*.3,S*.1,b.a+Math.PI-wo,0,6.283);cx.fill();
+    // torace e testa
+    cx.fillStyle='#2b1d0e';
+    cx.beginPath();cx.arc(x+ca*S*.05,y+sa*S*.05,S*.16,0,6.283);cx.fill();
+    cx.fillStyle='#16100a';
+    cx.beginPath();cx.arc(x+ca*S*.25,y+sa*S*.25,S*.11,0,6.283);cx.fill();
+  }
+  // la luce dell'onda
+  cx.globalCompositeOperation='lighter';
+  for(const b of bees){const L=lift(b,now);if(L<=.05)continue;
+    cx.fillStyle=`rgba(255,200,110,${.22*L})`;cx.beginPath();cx.arc(b.x,b.y-S*.1,S*.9,0,6.283);cx.fill();}
+  cx.globalCompositeOperation='source-over';
+  // calabrone
+  const h=hornet,HS=S*2.1;
+  cx.save();cx.translate(h.x,h.y);cx.rotate(h.a);
+  cx.fillStyle='rgba(230,230,220,.28)';
+  const fl=Math.sin(now*90)*.25;
+  cx.beginPath();cx.ellipse(-HS*.05,-HS*.32,HS*.42,HS*.16,-.5+fl,0,6.283);cx.ellipse(-HS*.05,HS*.32,HS*.42,HS*.16,.5-fl,0,6.283);cx.fill();
+  cx.fillStyle='#d9921c';cx.beginPath();cx.ellipse(-HS*.38,0,HS*.42,HS*.24,0,0,6.283);cx.fill();
+  cx.fillStyle='#2a1508';for(let k=0;k<3;k++)cx.fillRect(-HS*(.18+k*.2),-HS*.23,HS*.07,HS*.46);
+  cx.fillStyle='#7a3a12';cx.beginPath();cx.ellipse(HS*.08,0,HS*.2,HS*.17,0,0,6.283);cx.fill();
+  cx.fillStyle='#e0a21f';cx.beginPath();cx.arc(HS*.33,0,HS*.15,0,6.283);cx.fill();
+  cx.restore();
+  if(h.conf>0){cx.fillStyle=`rgba(255,230,170,${.5*h.conf})`;cx.font=`${Math.round(S*1.6)}px Georgia,serif`;cx.fillText('?',h.x+HS*.4,h.y-HS*.5);}
+}
+let k=0;
+function loop(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;sim+=dt;const now=sim;fr++;
+  step(dt,now);draw(now);
+  if((k++)%20===0) NB.innerHTML=`onde · waves <b>${waves}</b><br>calabrone respinto · hornet repelled <b>${repelled}</b>`;
+  if(t-lastHand>20000) HINT.style.opacity=1;
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

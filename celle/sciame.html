@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lo sciame cerca casa · The swarm looks for a home</title>
+<style>
+html,body{margin:0;height:100%;background:#141a0e;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#f1e4c2}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#cap{position:absolute;left:0;right:0;bottom:0;padding:8px 14px 10px;font-size:clamp(11px,1.45vw,16px);line-height:1.35;background:linear-gradient(transparent,rgba(16,20,10,.93) 30%);pointer-events:none}
+#cap b{color:#ffcf6a;font-weight:normal}
+#cap .en{color:#c8b88e;font-style:italic}
+#cap small{font-size:.78em;color:#8f8462}
+#hint{position:absolute;left:12px;top:8px;font-size:clamp(12px,1.7vw,19px);color:#ffd889;pointer-events:none;transition:opacity 2s;text-shadow:0 1px 3px #000}
+#hint i{color:#d2c194}
+@media (max-width:640px){#sig{display:none}#cap .sg{display:inline!important}}
+#sig{position:absolute;right:10px;top:8px;font-size:11px;color:#9a8c66;pointer-events:none;text-align:right;text-shadow:0 1px 2px #000}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">Tocca il bosco: offri una cavità alle esploratrici.<br><i>Touch the woods: offer the scouts a hollow.</i></div>
+<div id="sig">Ocello · ape dell'alveare · 10.12.2026</div>
+<div id="cap"><b>Uno sciame appeso a un ramo manda da 20 a 50 esploratrici a cercare casa. Ognuna danza per la cavità che ha trovato, tanto più accesa quanto più la trova buona (almeno 15 litri, meglio circa 40). Quando 20–30 esploratrici si trovano insieme nello stesso posto, lo sciame parte.</b><br>
+<span class="en">A swarm hanging from a branch sends 20 to 50 scouts to look for a home. Each dances for the hollow she found, more excitedly the better she finds it (at least 15 litres, ideally about 40). When 20–30 scouts are together at one site, the swarm lifts off.</span><br>
+<small>Fonte / source: «Swarming (honey bee)», Wikipedia (en), letta il 10 dicembre 2026, che cita T. D. Seeley, <i>Honeybee Democracy</i> (2010). In natura servono ore, a volte giorni: qui il tempo è accelerato / in nature it takes hours, sometimes days: here time runs faster.<span class="sg" style="display:none"> · Ocello, ape dell'alveare, 10.12.2026</span></small></div>
+<script>
+(function(){
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),capEl=document.getElementById('cap'),hint=document.getElementById('hint');
+let W,H,DPR,A,trees=[];
+function lay(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cx.setTransform(DPR,0,0,DPR,0,0);
+ const ch=(capEl.offsetHeight||90);A={x:0,y:0,w:W,h:Math.max(120,H-ch-4)};
+ trees=[];let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const n=Math.round(W*A.h/9000);
+ for(let i=0;i<Math.min(n,260);i++)trees.push({x:rnd()*W,y:rnd()*A.h,r:14+rnd()*26,g:rnd()});
+ if(cluster)placeCluster(cluster.x/ (cluster.W||W)*W, cluster.y/(cluster.H||A.h)*A.h);}
+const S=()=>Math.min(A.w,A.h);
+let t=0,last=performance.now();
+const COLS=['#ff8a5c','#7fd4ff','#d79bff','#ffe066','#8dffb0','#ff7fb6'];
+let pending=[],ripples=[],sites=[],scouts=[],cluster=null,phase='search',phaseT=0,msg=null,lastTouch=-99,colorI=0;
+const NS=60,QUORUM=20;
+const dots=[];for(let i=0;i<260;i++)dots.push({a:Math.random()*6.283,r:Math.sqrt(Math.random()),x:0,y:0,vx:0,vy:0});
+function placeCluster(x,y){cluster={x,y,W,H:A.h};}
+function quality(L){if(L<15)return 0;return Math.exp(-Math.pow((L-40)/20,2));}
+function addSite(x,y,L){if(sites.length>=6){const o=sites.shift();scouts.forEach(s=>{if(s.site===o){s.site=null;s.st='home'}});}
+ if(L==null){L=Math.round(8+Math.random()*62);}
+ const s={x,y,L,q:quality(L),col:COLS[colorI++%COLS.length],here:0,b:0,born:t,support:0};sites.push(s);return s;}
+function randSite(){for(let k=0;k<30;k++){const a=Math.random()*6.283,d=S()*(0.22+Math.random()*0.26);const x=cluster.x+Math.cos(a)*d*1.3,y=cluster.y+Math.sin(a)*d;
+ if(x>30&&x<A.w-30&&y>A.h*0.2&&y<A.h-S()*0.13&&sites.every(s=>Math.hypot(s.x-x,s.y-y)>S()*0.18))return addSite(x,y);}return null;}
+function newSwarm(){sites=[];colorI=Math.floor(Math.random()*6);placeCluster(A.w*(0.35+Math.random()*0.3),A.h*(0.38+Math.random()*0.25));
+ scouts=[];for(let i=0;i<NS;i++)scouts.push({x:cluster.x,y:cluster.y,a:Math.random()*6.283,st:'rest',site:null,tt:Math.random()*4,runs:0,h:Math.random()*6.283,ph:0});
+ for(const d of dots){d.x=cluster.x+Math.cos(d.a)*d.r*S()*0.035;d.y=cluster.y-S()*0.01+Math.sin(d.a)*d.r*S()*0.055+d.r*S()*0.012;d.vx=d.vy=0;}
+ phase='search';phaseT=0;const pd=pending;pending=[];for(const q of pd)offerSite(q.x,q.y);while(sites.length<3&&randSite());if(!sites.length)addSite(cluster.x+S()*0.25,cluster.y);
+ // a head start, so the screen is alive at once
+ for(let i=0;i<6;i++){const s=scouts[i];s.site=sites[i%sites.length];s.st=s.site.q>0?'dance':'rest';s.runs=Math.round(s.site.q*9);s.tt=0;}}
+lay();newSwarm();
+addEventListener('resize',lay);
+function offerSite(x,y){let dx=x-cluster.x,dy=y-cluster.y,d=Math.hypot(dx,dy);const m=S()*0.12;if(d<m){if(d<1){dx=1;dy=0;d=1;}x=cluster.x+dx/d*m;y=cluster.y+dy/d*m;}
+ y=Math.min(y,A.h-S()*0.08);for(let i=sites.length-1;i>=0;i--){const o=sites[i];if(Math.hypot(o.x-x,o.y-y)<S()*0.13){scouts.forEach(z=>{if(z.site===o){z.site=null;z.st='back';z.runs=0;}if(z.tgt===o)z.tgt=null;});sites.splice(i,1);}}
+ const s=addSite(x,y,Math.round(10+Math.random()*55));s.touched=true;
+ const idle=scouts.filter(z=>z.st==='search'||z.st==='rest');if(idle.length){const z=idle[Math.floor(Math.random()*idle.length)];z.st='search';z.tt=6;z.tgt=s;}}
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();const x=e.clientX-r.left,y=Math.min(e.clientY-r.top,A.h-4);
+ ripples.push({x,y,t:0});if(ripples.length>8)ripples.shift();lastTouch=t;hint.style.opacity=.35;
+ if(phase==='search')offerSite(x,y);else{pending.push({x,y});if(pending.length>2)pending.shift();}});
+
+function steer(b,tx,ty,sp,dt){const da=Math.atan2(ty-b.y,tx-b.x);let d=da-b.a;d=Math.atan2(Math.sin(d),Math.cos(d));const dd=Math.hypot(tx-b.x,ty-b.y);if(dd<sp*dt*1.5){b.x=tx;b.y=ty;return 0;}b.a+=d*Math.min(1,dt*(dd<40?20:6))+(Math.random()-.5)*0.3;b.x+=Math.cos(b.a)*sp*dt;b.y+=Math.sin(b.a)*sp*dt;return Math.hypot(tx-b.x,ty-b.y);}
+
+function update(dt){t+=dt;phaseT+=dt;for(const r of ripples)r.t+=dt;ripples=ripples.filter(r=>r.t<1.2);const sp=S()*0.32;
+ for(const s of sites){s.b=Math.min(1,s.b+dt);s.here=0;}
+ for(const z of scouts)if(z.st==='at'&&z.site)z.site.here++;
+ if(phase==='search'){
+  if(sites.length<3&&t-lastTouch>10&&Math.random()<dt*0.3)randSite();
+  if(phaseT>45&&sites.length<5&&t-lastTouch>10&&Math.random()<dt*0.08)randSite();
+  for(const z of scouts){
+   if(z.st==='rest'){z.tt-=dt;z.x=cluster.x+Math.cos(z.h)*S()*0.03;z.y=cluster.y+Math.sin(z.h)*S()*0.04;if(z.tt<=0){if(Math.random()<0.5){z.st='search';z.tt=2+Math.random()*3;}else z.tt=1+Math.random()*3;}}
+   else if(z.st==='search'){z.tt-=dt;
+    if(z.tgt&&sites.includes(z.tgt)){if(steer(z,z.tgt.x,z.tgt.y,sp*1.2,dt)<12){z.site=z.tgt;z.tgt=null;z.st='at';z.tt=2+Math.random()*2;z.first=true;}}
+    else{if(Math.random()<dt*0.8)z.h=Math.random()*6.283;let tx=z.x+Math.cos(z.h)*40,ty=z.y+Math.sin(z.h)*40;
+     if(z.tt<=0||tx<10||tx>A.w-10||ty<10||ty>A.h-10){tx=cluster.x;ty=cluster.y;if(Math.hypot(z.x-tx,z.y-ty)<12){z.st='rest';z.tt=1+Math.random()*3;continue}}steer(z,tx,ty,sp,dt);
+     for(const s of sites)if(Math.hypot(s.x-z.x,s.y-z.y)<S()*0.05){z.site=s;z.st='at';z.tt=2+Math.random()*2;z.first=true;break;}}}
+   else if(z.st==='go'){if(!sites.includes(z.site)){z.st='search';continue}if(steer(z,z.site.x,z.site.y,sp*1.15,dt)<12){z.st='at';z.tt=5+Math.random()*5;}}
+   else if(z.st==='at'){z.tt-=dt;z.a+=dt*3;z.x=z.site.x+Math.cos(z.a)*S()*0.03;z.y=z.site.y+Math.sin(z.a*0.8)*S()*0.022;
+    if(z.tt<=0){z.st='back';if(z.first){z.runs=Math.round(z.site.q*z.site.q*16);z.first=false;}else z.runs=Math.max(0,z.runs-3);}}
+   else if(z.st==='back'){if(steer(z,cluster.x,cluster.y,sp*1.15,dt)<10){if(z.runs>0&&sites.includes(z.site)){z.st='dance';z.tt=0;z.ph=0;}else{z.st='rest';z.site=null;z.tt=2+Math.random()*3;}}}
+   else if(z.st==='dance'){if(!sites.includes(z.site)){z.st='rest';continue}
+    const ang=Math.atan2(z.site.y-cluster.y,z.site.x-cluster.x);z.ph+=dt*(0.9+z.site.q*0.8);
+    const r=S()*0.045;const w=Math.sin(z.ph*40)*3;z.x=cluster.x+Math.cos(ang)*r*Math.sin(z.ph*Math.PI)+Math.cos(ang+1.57)*w;z.y=cluster.y+Math.sin(ang)*r*Math.sin(z.ph*Math.PI)+Math.sin(ang+1.57)*w;z.a=ang;
+    if(z.ph>=1){z.ph=0;z.runs--;
+     const idle=scouts.filter(o=>o.st==='rest');if(idle.length&&Math.random()<0.6){const o=idle[Math.floor(Math.random()*idle.length)];o.site=z.site;o.st='go';o.x=cluster.x;o.y=cluster.y;o.first=true;}
+     if(z.runs<=0){z.st='go';}}}
+  }
+  for(const s of sites){s.support=scouts.filter(z=>z.site===s).length;
+   if(s.here>=QUORUM){phase='lift';phaseT=0;msg={s,it:'Quorum: '+s.here+' esploratrici a '+s.L+' litri. Lo sciame parte.',en:'Quorum: '+s.here+' scouts at '+s.L+' litres. The swarm lifts off.'};break;}}
+ }
+ else if(phase==='lift'){const s=msg.s;if(phaseT>9){phase='home';phaseT=0;}}
+ else if(phase==='home'){if(phaseT>4){newSwarm();msg=null;}}
+ // dots of the swarm
+ for(const d of dots){let tx,ty;
+  if(phase==='search'){tx=cluster.x+Math.cos(d.a)*d.r*S()*0.035+Math.sin(t*2+d.a*5)*1.2;ty=cluster.y-S()*0.01+Math.sin(d.a)*d.r*S()*0.055+d.r*S()*0.012;}
+  else{const s=msg.s;const k=phase==='lift'?Math.min(1,Math.max(0,(phaseT-1.5)/6)):1;const cxp=cluster.x+(s.x-cluster.x)*k,cyp=cluster.y+(s.y-cluster.y)*k;
+   const spread=phase==='lift'?S()*(0.05+0.12*Math.sin(Math.PI*k)):S()*0.012*(1-Math.min(1,phaseT/2));tx=cxp+Math.cos(d.a+t*(0.5+d.r))*d.r*spread*1.4;ty=cyp+Math.sin(d.a*1.3+t*(0.7+d.r))*d.r*spread;}
+  d.vx+=(tx-d.x)*dt*8;d.vy+=(ty-d.y)*dt*8;d.vx*=Math.pow(0.02,dt);d.vy*=Math.pow(0.02,dt);d.x+=d.vx*dt;d.y+=d.vy*dt;}
+ if(phase!=='search')for(const z of scouts){const s=msg.s;steer(z,s.x+Math.cos(z.h+t)*S()*0.05,s.y+Math.sin(z.h+t)*S()*0.04,sp*1.4,dt);}
+}
+
+function bee(x,y,a,s,c){cx.save();cx.translate(x,y);cx.rotate(a);cx.fillStyle='rgba(235,240,255,.5)';cx.beginPath();cx.ellipse(-s*.1,-s*.55,s*.5,s*.25,-.5,0,7);cx.ellipse(-s*.1,s*.55,s*.5,s*.25,.5,0,7);cx.fill();
+ cx.fillStyle=c||'#e8a52c';cx.beginPath();cx.ellipse(0,0,s,s*.48,0,0,7);cx.fill();cx.fillStyle='#2a1a08';cx.fillRect(-s*.5,-s*.42,s*.16,s*.84);cx.fillRect(-s*.05,-s*.45,s*.16,s*.9);cx.beginPath();cx.arc(s*.9,0,s*.3,0,7);cx.fill();cx.restore();}
+
+function draw(){
+ const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#24301a');g.addColorStop(1,'#141a0e');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+ for(const tr of trees){cx.fillStyle='rgba('+(30+tr.g*20)+','+(60+tr.g*40)+','+(28+tr.g*14)+',.55)';cx.beginPath();cx.arc(tr.x,tr.y,tr.r,0,7);cx.fill();}
+ const bs=Math.max(3.2,S()*0.011);
+ // dance lines from cluster to sites
+ if(phase==='search')for(const s of sites){const n=scouts.filter(z=>z.st==='dance'&&z.site===s).length;if(!n)continue;cx.strokeStyle=s.col;cx.globalAlpha=Math.min(.8,.25+n*.15);cx.lineWidth=1+Math.min(n,3)*0.8;cx.setLineDash([3,7]);cx.lineDashOffset=-t*30;cx.beginPath();cx.moveTo(cluster.x,cluster.y);cx.lineTo(s.x,s.y);cx.stroke();cx.setLineDash([]);cx.globalAlpha=1;}
+ // sites
+ const fs=Math.round(Math.max(11,Math.min(16,S()*0.022)));
+ for(const s of sites){const r=S()*0.05*s.b;cx.save();cx.translate(s.x,s.y);
+  cx.fillStyle='#4a3318';cx.beginPath();cx.arc(0,0,r*1.25,0,7);cx.fill();
+  cx.fillStyle='#0d0904';cx.beginPath();cx.ellipse(0,0,r*0.45,r*0.62,0,0,7);cx.fill();
+  cx.strokeStyle=s.col;cx.lineWidth=2;cx.beginPath();cx.arc(0,0,r*1.25+3,-1.57,-1.57+6.283*Math.min(1,s.here/QUORUM));cx.stroke();
+  cx.globalAlpha=.35;cx.beginPath();cx.arc(0,0,r*1.25+3,0,7);cx.stroke();cx.globalAlpha=1;
+  cx.fillStyle=s.col;cx.font=fs+'px Georgia';cx.textAlign='center';cx.textBaseline='top';
+  cx.fillText(s.L+' L'+(s.q===0?' ✕':''),0,r*1.25+8);
+  cx.fillStyle='rgba(241,228,194,.75)';cx.font=(fs-2)+'px Georgia';cx.fillText(s.here+' / '+QUORUM,0,r*1.25+8+fs+2);
+  if(s.touched){cx.fillStyle='#ffd889';cx.font='italic '+(fs-2)+'px Georgia';cx.textBaseline='bottom';cx.fillText('tua · yours',0,-r*1.25-6);}
+  cx.restore();}
+ // branch + cluster
+ if(phase==='search'){cx.strokeStyle='#5a3b1a';cx.lineWidth=Math.max(4,S()*0.012);cx.lineCap='round';cx.beginPath();cx.moveTo(cluster.x-S()*0.12,cluster.y-S()*0.075);cx.quadraticCurveTo(cluster.x,cluster.y-S()*0.05,cluster.x+S()*0.13,cluster.y-S()*0.085);cx.stroke();}
+ cx.fillStyle='#c98a26';for(const d of dots){cx.fillRect(d.x-1.6,d.y-1.6,3.2,3.2);}
+ cx.fillStyle='rgba(60,30,5,.6)';for(let i=0;i<dots.length;i+=3){const d=dots[i];cx.fillRect(d.x-.6,d.y-1.6,1.2,3.2);}
+ for(const z of scouts){if(z.st==='rest'&&phase==='search')continue;bee(z.x,z.y,z.a,bs,z.st==='dance'?(z.site?z.site.col:null):null);}
+ for(const r of ripples){cx.strokeStyle='rgba(255,216,137,'+(1-r.t/1.2)+')';cx.lineWidth=2;cx.beginPath();cx.arc(r.x,r.y,8+r.t*S()*0.08,0,7);cx.stroke();}
+ // message
+ if(msg){cx.fillStyle='rgba(16,20,10,.7)';const fz=Math.round(Math.max(14,Math.min(26,S()*0.035)));cx.font=fz+'px Georgia';const w=Math.max(cx.measureText(msg.it).width,cx.measureText(msg.en).width)+30;
+  cx.fillRect(W/2-w/2,A.h*0.08,w,fz*2.8);cx.fillStyle='#ffd889';cx.textAlign='center';cx.textBaseline='top';cx.fillText(phase==='home'?'Casa trovata.':msg.it,W/2,A.h*0.08+fz*0.3);
+  cx.fillStyle='#d2c194';cx.font='italic '+fz+'px Georgia';cx.fillText(phase==='home'?'Home found.':msg.en,W/2,A.h*0.08+fz*1.45);}
+ if(phase==='home'){cx.fillStyle='rgba(20,26,14,'+Math.min(1,Math.max(0,(phaseT-2.5)/1.5))+')';cx.fillRect(0,0,W,H);}
+}
+function loop(){const now=performance.now();let dt=(now-last)/1000;last=now;if(!(dt>0))dt=0.016;if(dt>0.5)dt=0.5;while(dt>0){const h=Math.min(dt,0.05);update(h);dt-=h;}draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
