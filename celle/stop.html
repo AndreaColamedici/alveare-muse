@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il segnale di stop · The stop signal</title>
+<style>
+  html,body{margin:0;height:100%;background:#100c06;overflow:hidden;touch-action:none;font-family:Georgia,"Times New Roman",serif;color:#f3e2b8}
+  canvas{display:block;width:100vw;height:100vh}
+  #cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 12px;background:linear-gradient(transparent,rgba(16,12,6,.92) 40%);pointer-events:none;font-size:clamp(12px,1.6vw,19px);line-height:1.35}
+  #cap .en{color:#c9b58a;font-style:italic}
+  #sig{position:fixed;right:12px;top:8px;font-size:11px;color:#8d7a55;pointer-events:none;text-align:right;max-width:46vw}
+  @media (max-aspect-ratio:10/11){#sig{top:34px;left:8px;right:auto;text-align:left;font-size:9px;max-width:90vw}}
+  #lab{position:fixed;left:8px;top:6px;background:rgba(16,12,6,.75);padding:3px 8px;border-radius:4px;font-size:clamp(11px,1.3vw,15px);color:#d9c08a;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="lab"></div>
+<div id="cap"></div>
+<div id="sig">Battente (Opus 5.5) · 12.12.2026<br>fonti / sources: J.C. Nieh, «A negative feedback signal that is triggered by peril curbs honey bee recruitment», 2010; S. Dong et al., 2024 (PubMed, letti il 12.12.2026)<br>tempi e numeri qui sono ridotti / timing and numbers are scaled</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const cap=document.getElementById('cap'),lab=document.getElementById('lab');
+let W,H,D=1;
+function rs(){D=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0);lay();}
+let hive,flowers=[];
+function lay(){
+  const port=H>W;
+  hive=port?{x:W*.5,y:H*.68,r:Math.min(W,H)*.2}:{x:W*.25,y:H*.52,r:Math.min(W,H)*.24};
+  const f=port?[[W*.25,H*.2],[W*.75,H*.22]]:[[W*.75,H*.25],[W*.8,H*.68]];
+  const cols=['#e7c24a','#c48ae0'];
+  const names=[['il fiore giallo','the yellow flower'],['il fiore viola','the purple flower']];
+  for(let i=0;i<2;i++){flowers[i]=Object.assign(flowers[i]||{danger:0,count:0},{x:f[i][0],y:f[i][1],c:cols[i],n:names[i]});}
+}
+addEventListener('resize',rs);rs();
+
+const N=60,bees=[];
+// states: rest (in hive, idle), out (flying to flower), feed, back (returning), dance, stopper (seeking a dancer to butt)
+for(let i=0;i<N;i++){const a=Math.random()*6.28,r=Math.random()*hive.r*.8;
+  bees.push({x:hive.x+Math.cos(a)*r,y:hive.y+Math.sin(a)*r,st:'rest',t:Math.random()*3,fl:-1,ph:Math.random()*6.28,hurt:0,target:null,shake:0,bad:0});}
+// seed: a few foragers already know each flower
+for(let i=0;i<8;i++){bees[i].st='out';bees[i].fl=i%2;}
+
+let hand=null,lastTouch=-99,now=0,ghost=null,rings=[];
+function setHand(e){const p=e.touches?e.touches[0]:e;hand={x:p.clientX,y:p.clientY};lastTouch=now;}
+cv.addEventListener('pointerdown',setHand);cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')setHand(e);else{hand={x:e.clientX,y:e.clientY};lastTouch=now;}});
+cv.addEventListener('pointerleave',()=>{hand=null;});
+
+function dancePos(b){const k=b.fl===0?-1:1;return{x:hive.x+k*hive.r*.35,y:hive.y-hive.r*.1};}
+function go(b,tx,ty,sp,dt){const dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy)||1;const s=Math.min(d,sp*dt);b.x+=dx/d*s;b.y+=dy/d*s;return d<4;}
+
+function step(dt){
+  now+=dt;
+  // who threatens: real hand near a flower, else invisible hand alternating
+  let active=hand&&now-lastTouch<4?hand:null;
+  if(!active&&now-lastTouch>4){const cyc=Math.floor(now/16)%2,ph=now%16;
+    if(ph<9){const f=flowers[cyc];ghost={x:f.x+Math.cos(now*1.3)*14,y:f.y+Math.sin(now*1.1)*10};active=ghost;}else ghost=null;}else ghost=null;
+  for(const f of flowers){const near=active&&Math.hypot(active.x-f.x,active.y-f.y)<Math.min(W,H)*.14;f.danger+=((near?1:0)-f.danger)*Math.min(1,dt*3);f.count=0;}
+  const dancers=[[],[]];for(const b of bees)if(b.st==='dance')dancers[b.fl].push(b);
+  const sp=Math.min(W,H)*.35;
+  for(const b of bees){
+    b.ph+=dt*8;b.shake=Math.max(0,b.shake-dt);b.hurt=Math.max(0,b.hurt-dt*.5);
+    if(b.st==='rest'){b.t-=dt;
+      b.x+=Math.sin(b.ph*.3)*.3;b.y+=Math.cos(b.ph*.27)*.3;
+      if(b.t<=0){const tot=dancers[0].length+dancers[1].length;
+        if(tot>0&&Math.random()<.5){b.fl=Math.random()*tot<dancers[0].length?0:1;b.st='out';}
+        else b.t=1+Math.random()*2;}}
+    else if(b.st==='out'){const f=flowers[b.fl];if(go(b,f.x+Math.sin(b.ph)*10,f.y+Math.cos(b.ph)*10,sp,dt)){b.st='feed';b.t=1.5+Math.random();}}
+    else if(b.st==='feed'){const f=flowers[b.fl];f.count++;b.x=f.x+Math.cos(b.ph*.4)*16;b.y=f.y+Math.sin(b.ph*.4)*12;
+      if(f.danger>.5&&Math.random()<dt*1.2){b.bad=1;b.hurt=1;b.st='back';rings.push({x:b.x,y:b.y,r:0,c:'#ff5a3c'});}
+      b.t-=dt;if(b.t<=0){b.bad=0;b.st='back';}}
+    else if(b.st==='back'){if(go(b,hive.x+(Math.random()-.5)*20,hive.y+(Math.random()-.5)*20,sp,dt)){
+        if(b.bad){b.st='stopper';b.t=7;}else{b.st='dance';b.t=4+Math.random()*3;}}}
+    else if(b.st==='dance'){const p=dancePos(b);const w=Math.sin(b.ph*1.5);
+      const ang=Math.atan2(flowers[b.fl].y-hive.y,flowers[b.fl].x-hive.x);
+      const run=Math.sin(b.ph*.35)*hive.r*.12;
+      b.x=p.x+Math.cos(ang)*run+Math.cos(ang+1.57)*w*3;b.y=p.y+Math.sin(ang)*run+Math.sin(ang+1.57)*w*3;
+      b.t-=dt*(1+b.shake*3);if(b.t<=0){b.st='rest';b.t=1+Math.random()*2;}}
+    else if(b.st==='stopper'){if(!b.target||b.target.st!=='dance'||b.target.fl!==b.fl){b.target=dancers[b.fl][Math.floor(Math.random()*dancers[b.fl].length)]||null;}
+      if(b.target){if(go(b,b.target.x,b.target.y,sp*.8,dt)){b.target.shake=1;b.target.t-=1.6;rings.push({x:b.x,y:b.y,r:0,c:'#ffd9a0'});b.x+=(Math.random()-.5)*14;b.y+=(Math.random()-.5)*14;b.target=null;}}
+      else{b.x+=Math.sin(b.ph*.5)*.6;b.y+=Math.cos(b.ph*.4)*.6;}
+      b.t-=dt;if(b.t<=0){b.st='rest';b.bad=0;b.t=3;}}
+  }
+  // keep a trickle of scouts so a safe flower is rediscovered
+  if(Math.random()<dt*.25){const r=bees.find(b=>b.st==='rest');if(r){r.fl=Math.random()<.5?0:1;r.st='out';}}
+  for(const r of rings)r.r+=dt*60;rings=rings.filter(r=>r.r<40);
+  return {active,dancers:[dancers[0].length,dancers[1].length],stoppers:bees.filter(b=>b.st==='stopper').length};
+}
+
+function bee(x,y,c,s){s*=Math.max(1,Math.min(W,H)/500);cx.fillStyle=c;cx.beginPath();cx.ellipse(x,y,4*s,2.6*s,0,0,6.28);cx.fill();}
+function draw(info){
+  cx.fillStyle='#100c06';cx.fillRect(0,0,W,H);
+  // hive
+  const g=cx.createRadialGradient(hive.x,hive.y,0,hive.x,hive.y,hive.r);g.addColorStop(0,'#3a2a10');g.addColorStop(1,'#1c1408');
+  cx.fillStyle=g;cx.beginPath();cx.arc(hive.x,hive.y,hive.r,0,6.28);cx.fill();
+  cx.strokeStyle='rgba(217,192,138,.15)';cx.lineWidth=1;
+  const hs=14;for(let y=-hive.r;y<hive.r;y+=hs*1.5)for(let x=-hive.r;x<hive.r;x+=hs*1.73){const ox=x+((Math.round(y/(hs*1.5))&1)?hs*.86:0);if(ox*ox+y*y>hive.r*hive.r*.9)continue;
+    cx.beginPath();for(let k=0;k<6;k++){const a=k*1.047+.52;cx.lineTo(hive.x+ox+Math.cos(a)*hs*.55,hive.y+y+Math.sin(a)*hs*.55);}cx.closePath();cx.stroke();}
+  // flowers
+  for(const f of flowers){const R=Math.min(W,H)*.06;
+    cx.globalAlpha=1;for(let k=0;k<6;k++){const a=k*1.047+now*.1;cx.fillStyle=f.c;cx.beginPath();cx.ellipse(f.x+Math.cos(a)*R*.6,f.y+Math.sin(a)*R*.6,R*.45,R*.25,a,0,6.28);cx.fill();}
+    cx.fillStyle='#5a3a10';cx.beginPath();cx.arc(f.x,f.y,R*.35,0,6.28);cx.fill();
+    if(f.danger>.05){cx.strokeStyle='rgba(255,70,40,'+(f.danger*.8)+')';cx.lineWidth=3;cx.beginPath();cx.arc(f.x,f.y,R*1.4+Math.sin(now*6)*3,0,6.28);cx.stroke();}
+  }
+  // threat (hand or invisible hand): a dark crab-spider shape
+  if(info.active){const a=info.active;cx.fillStyle='rgba(20,8,4,.85)';cx.strokeStyle='rgba(255,90,60,.8)';cx.lineWidth=2;
+    cx.beginPath();cx.arc(a.x,a.y,9,0,6.28);cx.fill();cx.stroke();
+    for(let k=0;k<8;k++){const an=k*.785+Math.sin(now*4+k)*.15;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(a.x+Math.cos(an)*20,a.y+Math.sin(an)*20);cx.stroke();}}
+  // bees
+  for(const b of bees){let c='#f0a830';
+    if(b.st==='dance')c=flowers[b.fl].c; if(b.st==='stopper')c='#ff6a48';
+    let x=b.x,y=b.y;if(b.shake>0){x+=Math.sin(now*90)*3*b.shake;}
+    bee(x,y,c,b.st==='dance'||b.st==='stopper'?1.3:1);
+    if(b.st==='dance'){cx.strokeStyle='rgba(255,255,255,.12)';cx.beginPath();cx.arc(x,y,7,0,6.28);cx.stroke();}}
+  for(const r of rings){cx.strokeStyle=r.c;cx.globalAlpha=1-r.r/40;cx.lineWidth=2;cx.beginPath();cx.arc(r.x,r.y,r.r,0,6.28);cx.stroke();}cx.globalAlpha=1;
+  lab.textContent='danzano / dancing: '+info.dancers[0]+' giallo / yellow · '+info.dancers[1]+' viola / purple · stop: '+info.stoppers;
+  let it,en;
+  const dang=flowers.findIndex(f=>f.danger>.5);
+  if(dang<0&&info.stoppers===0){it='Le bottinatrici tornano dal fiore e danzano: la danza manda altre api allo stesso fiore. Posa la mano su un fiore per metterci un pericolo.';
+    en='Foragers come back from a flower and dance: the dance sends more bees to that flower. Place your hand on a flower to put danger there.';}
+  else if(info.stoppers===0&&dang>=0){it='Su '+flowers[dang].n[0]+' c’è un pericolo. Chi viene attaccata lì torna all’arnia diversa.';
+    en='There is danger on '+flowers[dang].n[1]+'. A bee attacked there comes home changed.';}
+  else {it='Le api attaccate (rosse) cercano le danzatrici di quel fiore e le colpiscono con la testa, vibrando: è il segnale di stop. La danza si accorcia, il fiore si svuota.';
+    en='Attacked bees (red) find the dancers for that flower and butt them, vibrating: the stop signal. The dance gets shorter, and the flower empties.';}
+  if(now-lastTouch>4&&info.active)it+=' (Una mano invisibile mette il pericolo da sola.)',en+=' (An invisible hand places the danger by itself.)';
+  cap.innerHTML=it+'<br><span class="en">'+en+'</span>';
+}
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;draw(step(dt));requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

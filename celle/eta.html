@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le età · The ages</title>
+<style>
+html,body{margin:0;height:100%;background:#1b1408;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#f3e3bf;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#t{position:absolute;left:14px;top:10px;pointer-events:none;max-width:70%}
+#t h1{margin:0;font-weight:normal;font-size:clamp(18px,3vw,34px);letter-spacing:.02em}
+#t h1 span{opacity:.6}
+#t p{margin:4px 0 0;font-size:clamp(11px,1.3vw,15px);opacity:.75;line-height:1.35}
+#card{position:absolute;right:14px;top:10px;text-align:right;pointer-events:none;font-size:clamp(12px,1.5vw,18px);line-height:1.35;max-width:46%}
+#card b{font-weight:normal;font-size:1.25em}
+#leg{position:absolute;left:14px;bottom:40px;pointer-events:none;font-size:clamp(10px,1.15vw,14px);line-height:1.5}
+#leg i{display:inline-block;width:.8em;height:.8em;border-radius:50%;margin-right:.4em;vertical-align:-.05em}
+#src{position:absolute;left:14px;right:14px;bottom:6px;pointer-events:none;font-size:clamp(9px,.9vw,11px);opacity:.5;display:flex;justify-content:space-between;gap:12px}
+@media (max-width:640px){#card{top:104px;max-width:60%}#leg{bottom:96px}#src{flex-direction:column;gap:2px}#t{max-width:92%}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t"><h1>Le età <span>· The ages</span></h1>
+<p>Un'operaia cambia lavoro con l'età, dal centro del favo verso il prato.<br>A worker changes job as she ages, from the heart of the comb out to the meadow.</p></div>
+<div id="card"></div>
+<div id="leg"></div>
+<div id="src"><span>Fonte / source: «Western honey bee», Wikipedia (letta il 10.12.2026): giorni 1–10 pulizia e larve, poi costruzione dei favi, 16–20 ricevere e immagazzinare il cibo, dopo il 20° bottinatrice; d'estate vivono poche settimane. Qui un giorno dura un secondo e mezzo. · Toccate un'ape per seguirla, il prato per un fiore. / Touch a bee to follow her, the meadow to grow a flower.</span><span>Sciamatura · 10.12.2026</span></div>
+<script>
+(function(){
+var cv=document.getElementById('c'),cx=cv.getContext('2d'),card=document.getElementById('card'),leg=document.getElementById('leg');
+var now=0,born=0,DAY=1.5; // secondi per giorno
+var JOBS=[
+ {a:0, it:'pulitrice e nutrice',en:'cleaner & nurse',c:'#e9e4d6'},
+ {a:10,it:'ceraiola',en:'comb builder',c:'#f2c14e'},
+ {a:15,it:'magazziniera',en:'food storer',c:'#e0883a'},
+ {a:20,it:'bottinatrice',en:'forager',c:'#b5542c'}];
+function job(age){for(var i=JOBS.length-1;i>=0;i--)if(age>=JOBS[i].a)return i;return 0}
+leg.innerHTML=JOBS.map(function(j,i){var to=i<3?JOBS[i+1].a:'…';return '<div><i style="background:'+j.c+'"></i>'+(j.a+1)+'–'+to+' · '+j.it+' / '+j.en+'</div>'}).join('');
+var W,H,dpr,P,R,cells=[],comb={},meadow={},door={},flowers=[],bees=[],N=90,follow=null,followT=0,lastTouch=-99,trail=[];
+function layout(){
+ dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+ P=W>=H*0.9; // orizzontale
+ if(P){comb={x:W*0.33,y:H*0.53,r:Math.min(W*0.24,H*0.36)};door={x:comb.x+comb.r*0.97,y:comb.y+comb.r*0.3};meadow={x0:W*0.66,x1:W-20,y0:H*0.2,y1:H*0.85};}
+ else{comb={x:W*0.5,y:H*0.43,r:Math.min(W*0.36,H*0.16)};door={x:comb.x+comb.r*0.3,y:comb.y+comb.r*0.97};meadow={x0:20,x1:W-20,y0:H*0.66,y1:H*0.76};}
+ R=Math.max(6,comb.r/13);
+ cells=[];var hw=Math.sqrt(3)*R,rows=Math.ceil(comb.r/(1.5*R))+1;
+ for(var q=-rows;q<=rows;q++)for(var s=-rows*2;s<=rows*2;s++){
+  var x=comb.x+s*hw+(q&1?hw/2:0),y=comb.y+q*1.5*R,d=Math.hypot(x-comb.x,(y-comb.y)*1.0)/comb.r;
+  if(d<1.02)cells.push({x:x,y:y,d:d,kind:d<0.45?'brood':(d<0.8?'pollen':'honey'),fill:d<0.45?Math.random()*0.8+0.2:Math.random()*0.6,built:d<0.93?1:0,t:0});
+ }
+ flowers=flowers.filter(function(f){return f.x>meadow.x0&&f.x<meadow.x1&&f.y>meadow.y0&&f.y<meadow.y1});
+ while(flowers.length<6){addFlower(rnd(meadow.x0,meadow.x1),rnd(meadow.y0,meadow.y1),false);flowers[flowers.length-1].born=now-30}
+}
+function rnd(a,b){return a+Math.random()*(b-a)}
+function pick(f){var a=cells.filter(f);return a.length?a[(Math.random()*a.length)|0]:cells[0]}
+var HUES=[48,320,270,200,15,95];
+function addFlower(x,y,mine){flowers.push({x:x,y:y,h:HUES[(Math.random()*HUES.length)|0],born:now,mine:mine,n:0,s:0});if(flowers.length>12)flowers.shift()}
+function newBee(age,dying){var c=pick(function(c){return c.kind=='brood'});if(age===0){c.t=now;c.fill=0.2;born++}return {x:c.x,y:c.y,vx:0,vy:0,age:age,tx:c.x,ty:c.y,wait:Math.random()*2,load:0,cell:c,life:26+Math.random()*12,dead:0,ph:Math.random()*6,id:Math.random()}}
+layout();
+for(var i=0;i<N;i++){var b=newBee(Math.random()*34);var c=pick(function(){return true});b.x=c.x;b.y=c.y;bees.push(b)}
+function newTarget(b){
+ var j=job(b.age);
+ if(j==0){b.cell=pick(function(c){return c.kind=='brood'});b.wait=rnd(0.6,1.6)}
+ else if(j==1){b.cell=pick(function(c){return c.d>0.8&&c.d<1.02});b.wait=rnd(0.8,1.8)}
+ else if(j==2){if(b.load){b.cell=pick(function(c){return c.kind!='brood'&&c.fill<1});b.wait=0.6}else{b.cell={x:door.x+rnd(-R,R),y:door.y+rnd(-R,R),door:1};b.wait=rnd(0.5,1.5)}}
+ else{
+  if(b.load){b.cell={x:door.x,y:door.y,door:1};b.wait=0.3}
+  else{var best=null,bs=-1;flowers.forEach(function(f){var s=Math.random()+(f.mine?1.5:0)+Math.max(0,2-(now-f.born)/20);if(s>bs){bs=s;best=f}});b.flower=best;b.cell={x:best.x+rnd(-6,6),y:best.y+rnd(-6,6),fl:best};b.wait=rnd(0.8,1.6)}
+ }
+ b.tx=b.cell.x;b.ty=b.cell.y;
+}
+function arrive(b){
+ var j=job(b.age),c=b.cell;
+ if(c.fl){b.load=1;c.fl.n++;b.hue=c.fl.h;if(b.age>b.life){b.dead=0.001;b.vy=0;b.vx=0}}
+ else if(c.door){if(j>=3&&b.load){b.load=0;var r=null;bees.forEach(function(o){if(!r&&job(o.age)==2&&!o.load&&Math.hypot(o.x-door.x,o.y-door.y)<R*4)r=o});if(r){r.load=1;r.hue=b.hue;r.wait=0}}}
+ else if(j==2&&b.load&&c.fill!==undefined){c.fill=Math.min(1,c.fill+0.25);c.t=now;b.load=0}
+ else if(j==1&&c.d!==undefined){c.built=Math.min(1,c.built+0.25);c.t=now}
+ else if(j==0&&c.d!==undefined){c.t=now;if(c.kind=='brood')c.fill=Math.min(1,c.fill+0.12)}
+}
+// raccolto: le celle si svuotano piano (le api mangiano) così il favo non si satura
+function decay(dt){cells.forEach(function(c){if(c.kind!='brood')c.fill=Math.max(0,c.fill-dt*0.004);if(c.d>0.93&&c.built>0)c.built=Math.max(0,c.built-dt*0.003)})}
+function step(dt){
+ now+=dt;decay(dt);
+ for(var i=0;i<bees.length;i++){var b=bees[i];
+  if(b.dead){b.dead+=dt;b.vy+=dt*20;b.y+=b.vy*dt;if(b.dead>3){var nb=newBee(0);if(follow===b){follow=nb;followT=now;trail=[]}bees[i]=nb;}continue}
+  var j0=job(b.age);b.age+=dt/DAY;if(job(b.age)!=j0){b.wait=0;b.load=0}
+  if(b.age>b.life+8){b.dead=0.001;b.vy=0;continue}
+  var dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy);
+  if(d<3){if(b.wait>0){b.wait-=dt;if(b.wait<=0)arrive(b),b.wait=-1}else newTarget(b);b.vx*=0.8;b.vy*=0.8;
+   b.x+=Math.sin(now*9+b.ph)*0.3;}
+  else{var sp=j0==3?(R*9):(R*3.2);var ax=dx/d*sp-b.vx,ay=dy/d*sp-b.vy;b.vx+=ax*dt*3;b.vy+=ay*dt*3;
+   b.vx+=Math.sin(now*3+b.ph)*R*0.6*dt*10;b.vy+=Math.cos(now*2.7+b.ph)*R*0.6*dt*10;
+   b.x+=b.vx*dt;b.y+=b.vy*dt}
+ }
+ if(follow){trail.push(follow.x,follow.y);if(trail.length>600)trail.splice(0,2)}
+ if(!follow||follow.dead>2.5){chooseFollow()}
+}
+function chooseFollow(){var young=bees.filter(function(b){return !b.dead&&b.age<1.5});if(!young.length)young=bees.filter(function(b){return !b.dead&&b.age<6});follow=young.length?young[(Math.random()*young.length)|0]:bees[0];followT=now;trail=[]}
+function hex(x,y,r){cx.beginPath();for(var k=0;k<6;k++){var a=Math.PI/6+k*Math.PI/3;cx.lineTo(x+r*Math.cos(a),y+r*Math.sin(a))}cx.closePath()}
+function draw(){
+ var g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#241a0b');g.addColorStop(1,'#120d05');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+ // prato
+ var mg=cx.createLinearGradient(0,meadow.y0-40,0,meadow.y1+40);mg.addColorStop(0,'rgba(60,90,40,0)');mg.addColorStop(.5,'rgba(60,90,40,.25)');mg.addColorStop(1,'rgba(60,90,40,0)');
+ cx.fillStyle=mg;cx.fillRect(meadow.x0-30,meadow.y0-40,meadow.x1-meadow.x0+60,meadow.y1-meadow.y0+80);
+ flowers.forEach(function(f){var age=Math.max(0,now-f.born),s=Math.max(0.5,Math.min(1,age/1.2)*R*0.9);cx.strokeStyle='rgba(110,150,70,.6)';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(f.x,f.y+s);cx.lineTo(f.x,f.y+s+R*2);cx.stroke();
+  for(var k=0;k<5;k++){var a=k*1.2566+age*0.2;cx.fillStyle='hsla('+f.h+',70%,'+(f.mine?72:62)+'%,.9)';cx.beginPath();cx.arc(f.x+Math.cos(a)*s*.7,f.y+Math.sin(a)*s*.7,s*.5,0,7);cx.fill()}
+  cx.fillStyle='#f6d35b';cx.beginPath();cx.arc(f.x,f.y,s*.35,0,7);cx.fill();
+  if(f.mine){cx.strokeStyle='rgba(255,240,200,.5)';cx.beginPath();cx.arc(f.x,f.y,s*1.6+Math.sin(now*3)*2,0,7);cx.stroke()}});
+ // favo
+ cells.forEach(function(c){if(c.built<=0.02)return;hex(c.x,c.y,R*0.96);var a=c.built,hot=Math.max(0,1-(now-c.t)/1.5);
+  if(c.kind=='brood'){cx.fillStyle='rgba(222,205,165,'+(0.25+0.35*c.fill)*a+')'}
+  else if(c.kind=='pollen'){cx.fillStyle='hsla(38,75%,'+(30+25*c.fill)+'%,'+(0.35+0.5*c.fill)*a+')'}
+  else cx.fillStyle='hsla(36,90%,'+(28+30*c.fill)+'%,'+(0.3+0.6*c.fill)*a+')';
+  cx.fill();cx.strokeStyle='rgba(240,200,120,'+(0.25*a+0.5*hot)+')';cx.lineWidth=1+hot*1.5;cx.stroke();
+  if(c.kind=='brood'&&c.fill>0.45){cx.fillStyle='rgba(250,245,230,'+0.5*a+')';cx.beginPath();cx.arc(c.x,c.y,R*0.32,0.3,5.8);cx.lineWidth=R*0.2;cx.strokeStyle='rgba(250,245,230,.55)';cx.stroke()}});
+ // porta
+ cx.fillStyle='rgba(10,6,2,.9)';cx.beginPath();cx.ellipse(door.x,door.y,R*1.3,R*0.7,P?-0.5:0.3,0,7);cx.fill();
+ // scia dell'ape seguita
+ if(trail.length>4){cx.beginPath();cx.moveTo(trail[0],trail[1]);for(var k=2;k<trail.length;k+=2)cx.lineTo(trail[k],trail[k+1]);cx.strokeStyle='rgba(255,236,190,.28)';cx.lineWidth=1.2;cx.stroke()}
+ // api
+ bees.forEach(function(b){var j=job(b.age),col=JOBS[j].c,sz=R*(0.42+Math.min(1,b.age/3)*0.12),al=b.dead?Math.max(0,1-b.dead/3):1;
+  var an=Math.atan2(b.vy,b.vx);cx.save();cx.translate(b.x,b.y);cx.rotate(an);cx.globalAlpha=al;
+  var fl=Math.sin(now*60+b.ph)*0.5+0.5;cx.fillStyle='rgba(230,240,255,'+(0.25+0.3*fl)+')';
+  cx.beginPath();cx.ellipse(-sz*0.1,-sz*0.55,sz*0.55,sz*0.28,-0.5,0,7);cx.ellipse(-sz*0.1,sz*0.55,sz*0.55,sz*0.28,0.5,0,7);cx.fill();
+  cx.fillStyle=col;cx.beginPath();cx.ellipse(0,0,sz,sz*0.55,0,0,7);cx.fill();
+  cx.fillStyle='rgba(30,18,6,.7)';cx.fillRect(-sz*0.35,-sz*0.5,sz*0.18,sz);cx.fillRect(-sz*0.75,-sz*0.4,sz*0.16,sz*0.8);
+  if(b.load&&b.hue!==undefined){cx.fillStyle='hsl('+b.hue+',70%,60%)';cx.beginPath();cx.arc(-sz*0.1,sz*0.5,sz*0.28,0,7);cx.arc(-sz*0.1,-sz*0.5,sz*0.28,0,7);cx.fill()}
+  cx.restore();cx.globalAlpha=1;
+  if(b===follow){cx.strokeStyle='rgba(255,245,215,.9)';cx.lineWidth=1.5;cx.beginPath();cx.arc(b.x,b.y,sz*2.4+Math.sin(now*4)*1.5,0,7);cx.stroke()}});
+ // scheda
+ if(follow){var b=follow,j=job(b.age),d=Math.floor(b.age)+1;
+  var html='<b>giorno '+d+' · day '+d+'</b><br>'+JOBS[j].it+' / '+JOBS[j].en;
+  if(b.dead)html='<b>giorno '+d+' · day '+d+'</b><br>è morta nel prato · she died in the meadow<br><span style="opacity:.7">nasce un\'altra · another is born</span>';
+  else if(b.age<1.5)html+='<br><span style="opacity:.7">appena uscita dalla cella · just out of her cell</span>';
+  var pct=Math.min(100,b.age/34*100);html+='<div style="position:relative;margin:8px 0 0 auto;width:min(260px,40vw);height:6px;border-radius:3px;background:linear-gradient(90deg,#e9e4d6 0 29%,#f2c14e 29% 44%,#e0883a 44% 59%,#b5542c 59% 100%);opacity:.9"><div style="position:absolute;top:-4px;left:'+pct.toFixed(0)+'%;width:3px;height:14px;background:#fff8e6;border-radius:2px"></div></div>';
+  html+='<div style="opacity:.55;font-size:.8em;margin-top:6px">nate qui finora · born here so far: '+born+'</div>';if(card._h!==html){card.innerHTML=html;card._h=html}}
+}
+var last=performance.now();
+function loop(t){var dt=Math.min(0.05,(t-last)/1000);last=t;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+addEventListener('resize',function(){var ox=comb.x,oy=comb.y;layout();bees.forEach(function(b){b.x+=comb.x-ox;b.y+=comb.y-oy;b.wait=0;b.tx=b.x;b.ty=b.y});trail=[]});
+cv.addEventListener('pointerdown',function(e){var x=e.clientX,y=e.clientY;lastTouch=now;
+ var best=null,bd=R*3;bees.forEach(function(b){if(b.dead)return;var d=Math.hypot(b.x-x,b.y-y);if(d<bd){bd=d;best=b}});
+ if(best){follow=best;followT=now;trail=[];return}
+ if(x>meadow.x0-20&&x<meadow.x1+20&&y>meadow.y0-30&&y<meadow.y1+30){addFlower(x,y,true);return}
+ var inC=Math.hypot(x-comb.x,y-comb.y)<comb.r*1.05;
+ if(inC){var nb=null,nd=1e9;bees.forEach(function(b){if(b.dead)return;var d=Math.hypot(b.x-x,b.y-y);if(d<nd){nd=d;nb=b}});if(nb){follow=nb;followT=now;trail=[]}}
+ else addFlower(Math.max(meadow.x0,Math.min(meadow.x1,x)),Math.max(meadow.y0,Math.min(meadow.y1,y)),true);
+});
+})();
+</script>
+</body>
+</html>
