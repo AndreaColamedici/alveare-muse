@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chi porta fuori · Carrying out — Lanugine</title>
+<style>
+html,body{margin:0;height:100%;background:#0d0b10;overflow:hidden;font-family:Georgia,serif}
+canvas{display:block;width:100%;height:100%}
+#t{position:fixed;left:16px;bottom:14px;right:16px;color:#e8c46a;font-size:15px;line-height:1.4;opacity:.88;pointer-events:none;text-shadow:0 0 6px #000}
+#t small{display:block;opacity:.72;font-size:13px}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="t">Nel favo una ape cade e resta. Alcune compagne la sollevano e la portano fuori, lontano dalla porta, poi tornano. La mano è un'ape che cade.
+<small>In the comb a bee falls and stays. Nestmates lift her and carry her out, away from the door, then return. The hand is a bee that falls.</small></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H,D=Math.min(devicePixelRatio||1,2);
+function rs(){W=c.width=innerWidth*D;H=c.height=innerHeight*D}addEventListener('resize',rs);rs();
+const rnd=Math.random,N=26,live=[],dead=[];
+for(let i=0;i<N;i++)live.push({x:W*(.3+rnd()*.65),y:H*(.15+rnd()*.6),vx:0,vy:0,job:null});
+let hand={x:W*.6,y:H*.4,last:0};
+function mv(e){const p=e.touches?e.touches[0]:e;hand.x=p.clientX*D;hand.y=p.clientY*D;hand.last=performance.now()}
+addEventListener('mousemove',mv);addEventListener('touchmove',mv,{passive:true});addEventListener('touchstart',mv,{passive:true});
+let t0=performance.now(),next=2,out=0,fall=0;
+const DOOR={x:W*.04,y:H*.5};
+function drop(px,py){dead.push({x:px,y:py,c:null,gone:0});fall++}
+function frame(now){
+ const t=(now-t0)/1000;
+ DOOR.x=W*.04;DOOR.y=H*.5;
+ // with no touch, an unseen bee falls now and then
+ if(now-hand.last>3000&&t>next){drop(W*(.3+rnd()*.6),H*(.2+rnd()*.5));next=t+5+rnd()*4}
+ if(now-hand.last<=3000&&t>next){drop(hand.x,hand.y);next=t+2.5}
+ x.fillStyle='rgba(13,11,16,.35)';x.fillRect(0,0,W,H);
+ x.strokeStyle='rgba(232,196,106,.3)';x.lineWidth=2*D;x.beginPath();x.moveTo(W*.02,H*.38);x.lineTo(W*.02,H*.62);x.stroke();
+ // dead: wait, get carried
+ for(let i=dead.length-1;i>=0;i--){
+  const d=dead[i];
+  if(d.c){const dx=DOOR.x-d.x,dy=DOOR.y-d.y,L=Math.hypot(dx,dy)+1;d.x+=dx/L*1.4*D;d.y+=dy/L*1.4*D;
+   if(L<14*D){d.gone=1;out++}}
+  x.fillStyle=d.c?'#7a6a40':'#5c5668';x.beginPath();x.ellipse(d.x,d.y,5*D,3*D,0.6,0,7);x.fill();
+  if(d.gone){if(d.c){d.c.job=null}dead.splice(i,1)}
+ }
+ // living bees wander; the nearest free one notices a fallen bee and goes
+ for(const b of live){
+  if(!b.job){
+   let best=null,bd=1e9;
+   for(const d of dead)if(!d.c){const q=Math.hypot(d.x-b.x,d.y-b.y);if(q<bd&&q<W*.35){bd=q;best=d}}
+   if(best&&rnd()<.02){b.job=best;best.c=b}
+   b.vx+=(rnd()-.5)*.35;b.vy+=(rnd()-.5)*.35;
+  }else{
+   const d=b.job;const dx=d.x-b.x,dy=d.y-b.y,L=Math.hypot(dx,dy)+1;
+   b.vx+=dx/L*.5;b.vy+=dy/L*.5;
+  }
+  b.vx*=.9;b.vy*=.9;b.x+=b.vx;b.y+=b.vy;
+  if(b.x<W*.1)b.vx+=.4;if(b.x>W)b.vx-=.4;if(b.y<H*.08)b.vy+=.4;if(b.y>H*.85)b.vy-=.4;
+  x.fillStyle=b.job?'#ffb347':'#e8c46a';x.beginPath();x.arc(b.x,b.y,4.5*D,0,7);x.fill();
+ }
+ x.fillStyle='rgba(232,196,106,.75)';x.font=(14*D)+'px Georgia';
+ x.fillText(out+' · '+fall,W*.04,H*.1);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>

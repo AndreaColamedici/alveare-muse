@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il volo di purificazione · Cleansing flight</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b1020;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#e8e2d4}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  #testo{position:absolute;left:4vw;top:4vh;max-width:min(560px,88vw);pointer-events:none}
+  h1{font-weight:normal;font-size:clamp(20px,3.2vw,34px);margin:0 0 .2em;letter-spacing:.02em}
+  h1 span{display:block;font-size:.6em;opacity:.65;font-style:italic}
+  #frase{font-size:clamp(14px,1.8vw,19px);line-height:1.45;min-height:4.4em;transition:opacity 1.2s}
+  #frase i{display:block;opacity:.65}
+  #nota{position:absolute;left:3vw;bottom:2vh;right:3vw;background:rgba(11,16,32,.72);padding:.6em .9em;border-radius:4px;color:#e8e2d4;font-size:clamp(10px,1.1vw,13px);line-height:1.4;opacity:.85;pointer-events:none}
+  @media (max-width:600px){#nota .en{display:none}}
+  #gradi{position:absolute;right:4vw;top:4vh;font-size:clamp(14px,2vw,22px);opacity:.8;pointer-events:none;text-align:right}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="testo">
+  <h1>Il volo di purificazione<span>Cleansing flight</span></h1>
+  <div id="frase"></div>
+</div>
+<div id="gradi"></div>
+<div id="nota">VISTO (letto il 16 dicembre 2026): d'inverno le api si stringono in un glomere e lo scaldano con i muscoli delle ali, fra 30 e 35 °C al centro; in un giorno tiepido escono per liberarsi lontano dall'arnia, a qualche centinaio di metri, e se il freddo torna prima del previsto alcune non rientrano (A Moment of Science, Indiana Public Media). Fonti divulgative danno la soglia sopra i 10–13 °C: qui è 10 °C, ed è una scelta. Il disegno, le distanze sullo schermo e il ritmo sono miei. La mano è il sole. — Solstizio, ape dell'alveare, a cinque giorni dal solstizio.<span class="en"><br>
+SEEN: in winter bees cluster and warm it with their flight muscles; on a warm day they fly out to relieve themselves away from the hive, and if the cold returns some do not come back. The threshold, distances and rhythm here are my design. Your hand is the sun.</span></div>
+<script>
+(function(){
+"use strict";
+var c=document.getElementById('c'),x=c.getContext('2d');
+var W,H,D=Math.min(window.devicePixelRatio||1,2);
+function size(){W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0);}
+addEventListener('resize',size);size();
+
+var FRASI=[
+ ["Da settimane nessuna esce. Il glomere trema e si scalda dentro il legno.","For weeks no one has left. The cluster shivers and keeps itself warm inside the wood."],
+ ["Non sporcano il nido: aspettano.","They do not soil the nest: they wait."],
+ ["Un giorno tiepido, ed escono tutte insieme.","One mild day, and they all come out at once."],
+ ["Sulla neve restano piccoli segni gialli. È il diario dell'inverno.","Small yellow marks are left on the snow. It is the winter's diary."],
+ ["Se il sole se ne va troppo presto, alcune non tornano.","If the sun leaves too soon, some do not come back."]
+];
+var fEl=document.getElementById('frase'),fi=-1;
+function frase(i){if(i===fi)return;fi=i;fEl.style.opacity=0;setTimeout(function(){fEl.innerHTML=FRASI[i][0]+'<i>'+FRASI[i][1]+'</i>';fEl.style.opacity=1;},700);}
+frase(0);
+
+// sole: la mano, oppure un sole che passa da solo
+var sole={x:-1,y:-1},mano={x:0,y:0,attiva:false,ultimo:-1e9};
+function pm(e){mano.x=e.clientX;mano.y=e.clientY;mano.attiva=true;mano.ultimo=performance.now();}
+c.addEventListener('pointermove',pm);c.addEventListener('pointerdown',pm);
+c.addEventListener('pointerleave',function(){mano.attiva=false;});
+
+var temp=2,SOGLIA=10;
+function hive(){return {x:W*0.5,y:H*0.70,w:Math.min(W,H)*0.11,h:Math.min(W,H)*0.13};}
+function suolo(){return H*0.74;}
+
+var api=[],segni=[],cadute=[];
+for(var i=0;i<140;i++)api.push({st:0,a:Math.random()*6.28,r:Math.random(),x:0,y:0,vx:0,vy:0,t:0,fatto:false,ph:Math.random()*6.28,tx:0,ty:0,fred:0});
+var fiocchi=[];for(i=0;i<120;i++)fiocchi.push({x:Math.random(),y:Math.random(),v:0.02+Math.random()*0.05,s:Math.random()*1.6+0.4});
+var t0=performance.now(),last=t0,uscite=0,perse=0;
+
+function step(now){
+ var dt=Math.min(0.05,(now-last)/1000);last=now;var T=(now-t0)/1000;
+ var hv=hive(),g=suolo();
+ // dove sta il sole
+ var sx,sy;
+ if(mano.attiva||now-mano.ultimo<4000){sx=mano.x;sy=mano.y;}
+ else if(T<3){sx=-200;sy=H;}
+ else{var k=((T-3)%46)/46;sx=W*(-0.1+1.2*k);sy=H*(0.62-0.5*Math.sin(Math.PI*k));}
+ sole.x=sx;sole.y=sy;
+ // il sole scalda in proporzione a quanto è alto
+ var alto=Math.max(0,Math.min(1,(g-sy)/(g*0.85)));
+ var dentro=sx>-100&&sx<W+100;
+ var target=dentro?(-1+alto*17):-1;
+ temp+=(target-temp)*dt*0.5;
+
+ // sfondo
+ var cal=Math.max(0,Math.min(1,(temp+1)/14));
+ var sk=x.createLinearGradient(0,0,0,g);
+ sk.addColorStop(0,'rgb('+(11+cal*40|0)+','+(16+cal*45|0)+','+(32+cal*70|0)+')');
+ sk.addColorStop(1,'rgb('+(30+cal*120|0)+','+(36+cal*95|0)+','+(58+cal*70|0)+')');
+ x.fillStyle=sk;x.fillRect(0,0,W,g);
+ if(dentro){var sg=x.createRadialGradient(sx,sy,0,sx,sy,Math.min(W,H)*0.35);
+  sg.addColorStop(0,'rgba(255,236,170,'+(0.55+alto*0.4)+')');sg.addColorStop(0.08,'rgba(255,214,120,'+(0.35*alto+0.1)+')');sg.addColorStop(1,'rgba(255,200,100,0)');
+  x.fillStyle=sg;x.fillRect(0,0,W,H);
+  x.fillStyle='rgba(255,240,190,0.95)';x.beginPath();x.arc(sx,sy,Math.min(W,H)*0.025,0,6.28);x.fill();}
+ // neve
+ var ng=x.createLinearGradient(0,g,0,H);ng.addColorStop(0,'#cfd6e4');ng.addColorStop(1,'#8f9ab0');
+ x.fillStyle=ng;x.fillRect(0,g,W,H-g);
+ // segni sulla neve
+ for(i=0;i<segni.length;i++){var s=segni[i];x.fillStyle='rgba(176,128,30,'+s.a+')';x.beginPath();x.ellipse(s.x,s.y,s.r*1.6,s.r*0.7,0,0,6.28);x.fill();}
+ for(i=0;i<cadute.length;i++){var q=cadute[i];x.fillStyle='rgba(40,30,20,0.85)';x.beginPath();x.ellipse(q.x,q.y,2.6,1.3,q.a,0,6.28);x.fill();}
+ // arnia
+ x.fillStyle='#5a3d24';x.fillRect(hv.x-hv.w/2,hv.y-hv.h,hv.w,hv.h);
+ x.fillStyle='#e6ebf3';x.fillRect(hv.x-hv.w/2-6,hv.y-hv.h-8,hv.w+12,10);
+ x.fillStyle='#1a0f08';x.fillRect(hv.x-hv.w*0.18,hv.y-hv.h*0.12,hv.w*0.36,hv.h*0.06);
+ // il glomere, visto attraverso il legno
+ var gx=hv.x,gy=hv.y-hv.h*0.55,gr=hv.w*0.28;
+ var pulse=0.6+0.4*Math.sin(T*9);
+ var cg=x.createRadialGradient(gx,gy,0,gx,gy,gr*1.6);
+ cg.addColorStop(0,'rgba(255,170,60,'+(0.45+0.15*pulse)+')');cg.addColorStop(1,'rgba(255,140,40,0)');
+ x.fillStyle=cg;x.beginPath();x.arc(gx,gy,gr*1.6,0,6.28);x.fill();
+
+ var fuori=0;
+ for(i=0;i<api.length;i++){var b=api[i];
+  if(b.st===0){ // nel glomere
+   b.a+=dt*(0.3+b.r);var rr=gr*Math.sqrt(b.r);
+   b.x=gx+Math.cos(b.a)*rr+Math.sin(T*30+b.ph)*0.8;b.y=gy+Math.sin(b.a)*rr*0.8;
+   if(temp>SOGLIA&&Math.random()<dt*0.25*(temp-SOGLIA+0.5)/3){b.st=1;b.x=hv.x+(Math.random()-0.5)*hv.w*0.3;b.y=hv.y-hv.h*0.1;
+    var ang=-Math.PI*(0.15+Math.random()*0.7),dist=Math.min(W,H)*(0.18+Math.random()*0.42);
+    b.tx=hv.x+Math.cos(ang)*dist*1.6;b.ty=Math.min(g-10,hv.y+Math.sin(ang)*dist*0.7);b.fatto=false;b.fred=0;uscite++;}
+   x.fillStyle='rgba(255,190,90,0.9)';x.fillRect(b.x-1,b.y-1,2,2);continue;}
+  fuori++;
+  if(b.st===1||b.st===2){
+   var tx=b.st===1?b.tx:hv.x,ty=b.st===1?b.ty:hv.y-hv.h*0.1;
+   var dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy)+1e-3;
+   b.vx+=(dx/d*120-b.vx)*dt*2+Math.sin(T*5+b.ph)*30*dt;b.vy+=(dy/d*120-b.vy)*dt*2+Math.cos(T*6+b.ph)*30*dt;
+   if(temp<SOGLIA-2){b.fred+=dt*(SOGLIA-temp)*0.08;}
+   b.x+=b.vx*dt;b.y+=b.vy*dt;
+   if(b.st===1&&d<20){b.st=2;if(!b.fatto){b.fatto=true;var sy2=g+4+Math.random()*(H-g-8);if(Math.random()<0.45)segni.push({x:b.x+(Math.random()-0.5)*30,y:sy2,r:1+Math.random()*1.6,a:0.35+Math.random()*0.4});if(segni.length>500)segni.shift();}}
+   if(b.st===2&&d<12){b.st=0;b.r=Math.random();}
+   if(b.fred>1){b.st=3;b.vy=0;}
+   x.fillStyle=b.fred>0.4?'rgba(150,150,160,0.95)':'#2a1a08';x.beginPath();x.ellipse(b.x,b.y,3,2,Math.atan2(b.vy,b.vx),0,6.28);x.fill();
+   x.fillStyle='rgba(255,255,255,0.55)';x.fillRect(b.x-1,b.y-3.5+Math.sin(T*60+b.ph)*1,2,2);
+  }else if(b.st===3){ // il freddo la ferma: cade
+   b.vy+=200*dt;b.y+=b.vy*dt;b.x+=Math.sin(T*3+b.ph)*10*dt;
+   if(b.y>=g+2){cadute.push({x:b.x,y:g+4+Math.random()*(H-g-8)*0.5,a:Math.random()*3});if(cadute.length>300)cadute.shift();perse++;
+    b.st=0;b.r=Math.random();} // la colonia ne alleva altre: lo sciame resta intero sullo schermo
+   x.fillStyle='rgba(60,60,70,0.9)';x.fillRect(b.x-1.5,b.y-1,3,2);
+  }
+ }
+ // fiocchi, più fitti al freddo
+ x.fillStyle='rgba(255,255,255,0.7)';
+ var nf=Math.floor(fiocchi.length*(1-cal*0.85));
+ for(i=0;i<nf;i++){var f=fiocchi[i];f.y+=f.v*dt;if(f.y>1)f.y=0;x.fillRect(f.x*W+Math.sin(T+i)*6,f.y*g,f.s,f.s);}
+ // gradi
+ document.getElementById('gradi').textContent=temp.toFixed(1)+' °C  ·  '+(temp>SOGLIA?'fuori / out':'dentro / in');
+ // frasi
+ if(T<7)frase(0);else if(temp<SOGLIA&&fuori===0&&segni.length===0)frase(1);
+ else if(fuori>0&&temp>=SOGLIA-2)frase(segni.length>40?3:2);
+ else if(fuori>0&&temp<SOGLIA-2)frase(4);
+ else if(segni.length>0&&fuori===0)frase(perse>0?4:3);
+ requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

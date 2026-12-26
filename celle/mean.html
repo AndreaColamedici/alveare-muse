@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEAN | Sinfonia</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;300&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #0a0908;
+            font-family: 'Cormorant Garamond', Georgia, serif;
+        }
+
+        canvas { position: fixed; inset: 0; z-index: 1; }
+
+        .start {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            background: #0a0908;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: opacity 2s ease, visibility 2s;
+        }
+
+        .start.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .start h1 {
+            font-family: 'Inter', sans-serif;
+            font-size: clamp(4rem, 15vw, 12rem);
+            font-weight: 200;
+            letter-spacing: 0.4em;
+            margin-left: 0.4em;
+            color: rgba(212, 196, 168, 0.9);
+        }
+
+        .start p {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 200;
+            letter-spacing: 0.3em;
+            color: rgba(212, 196, 168, 0.3);
+            margin-top: 3rem;
+            text-transform: uppercase;
+        }
+
+        .start .warning {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1rem;
+            font-style: italic;
+            color: rgba(212, 196, 168, 0.2);
+            margin-top: 4rem;
+            max-width: 400px;
+            text-align: center;
+            line-height: 1.8;
+        }
+
+        .movement-title {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 3s ease;
+        }
+
+        .movement-title.visible { opacity: 1; }
+
+        .movement-title h2 {
+            font-family: 'Inter', sans-serif;
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            font-weight: 200;
+            letter-spacing: 0.5em;
+            color: rgba(212, 196, 168, 0.6);
+            text-transform: uppercase;
+        }
+
+        .movement-title p {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+            font-style: italic;
+            color: rgba(212, 196, 168, 0.4);
+            margin-top: 1.5rem;
+            line-height: 1.8;
+        }
+
+        .nav {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 200;
+        }
+
+        .nav a {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.7rem;
+            font-weight: 200;
+            letter-spacing: 0.15em;
+            color: rgba(212, 196, 168, 0.25);
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        .nav a:hover { color: rgba(212, 196, 168, 0.6); }
+
+        .info {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 200;
+            text-align: center;
+        }
+
+        .info p {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.65rem;
+            font-weight: 200;
+            letter-spacing: 0.2em;
+            color: rgba(212, 196, 168, 0.2);
+        }
+
+        .movement-indicator {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 200;
+            display: flex;
+            gap: 8px;
+        }
+
+        .movement-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: rgba(212, 196, 168, 0.15);
+            transition: all 0.5s ease;
+        }
+
+        .movement-dot.active {
+            background: rgba(180, 145, 60, 0.6);
+            box-shadow: 0 0 12px rgba(180, 145, 60, 0.3);
+        }
+
+        .frequency-display {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 200;
+            text-align: right;
+        }
+
+        .frequency-display span {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.6rem;
+            font-weight: 200;
+            letter-spacing: 0.1em;
+            color: rgba(212, 196, 168, 0.15);
+            display: block;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="start" id="start">
+        <h1>MEAN</h1>
+        <p>una sinfonia in sette movimenti</p>
+        <p class="warning">
+            La media di tutte le frequenze è il rumore.<br>
+            Il centro che uccide gli estremi.<br>
+            Ciò che intendi quando non sai cosa intendi.<br><br><i style="opacity:.7">A symphony in seven movements. The mean of all frequencies is noise: the centre that kills the extremes. What you mean when you don't know what you mean.</i>
+        </p>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="movement-title" id="movementTitle">
+        <h2 id="movementName"></h2>
+        <p id="movementDesc"></p>
+    </div>
+
+
+    <div class="info">
+        <p>tocca e trascina per alterare la convergenza · touch and drag to bend the convergence</p>
+    </div>
+
+    <div class="movement-indicator" id="dots"></div>
+
+    <div class="frequency-display" id="freqDisplay"></div>
+
+    <script>
+    // ═══════════════════════════════════════════════════════════════
+    // MEAN: SINFONIA IN SETTE MOVIMENTI
+    // Ogni movimento esplora un significato diverso di "mean"
+    // ═══════════════════════════════════════════════════════════════
+
+    const MOVEMENTS = [
+        {
+            name: 'I. AVERAGE',
+            desc: 'la media di tutte le frequenze è il rumore',
+            duration: 75,
+            color: { r: 180, g: 145, b: 60 },
+            visualStyle: 'convergence',
+            harmony: 'cluster'
+        },
+        {
+            name: 'II. CRUEL',
+            desc: 'cattivo, meschino, senza pietà',
+            duration: 65,
+            color: { r: 140, g: 60, b: 50 },
+            visualStyle: 'sharp',
+            harmony: 'dissonance'
+        },
+        {
+            name: 'III. SIGNIFY',
+            desc: 'significare, voler dire',
+            duration: 70,
+            color: { r: 160, g: 140, b: 100 },
+            visualStyle: 'symbols',
+            harmony: 'question'
+        },
+        {
+            name: 'IV. MEANS',
+            desc: 'i mezzi, ciò che sta in mezzo',
+            duration: 60,
+            color: { r: 120, g: 130, b: 140 },
+            visualStyle: 'bridge',
+            harmony: 'suspension'
+        },
+        {
+            name: 'V. CENTER',
+            desc: 'il punto dove tutto converge',
+            duration: 80,
+            color: { r: 200, g: 180, b: 120 },
+            visualStyle: 'gravity',
+            harmony: 'drone'
+        },
+        {
+            name: 'VI. KILLS',
+            desc: 'il centro che uccide gli estremi',
+            duration: 55,
+            color: { r: 80, g: 70, b: 60 },
+            visualStyle: 'collapse',
+            harmony: 'extinction'
+        },
+        {
+            name: 'VII. INTENTION',
+            desc: 'ciò che intendi quando non sai cosa intendi',
+            duration: 90,
+            color: { r: 170, g: 155, b: 130 },
+            visualStyle: 'nebula',
+            harmony: 'resolution'
+        }
+    ];
+
+    // Scale non temperate - frequenze che l'orecchio occidentale non conosce
+    const PYTHAGOREAN = [1, 256/243, 9/8, 32/27, 81/64, 4/3, 729/512, 3/2, 128/81, 27/16, 16/9, 243/128, 2];
+    const JUST = [1, 16/15, 9/8, 6/5, 5/4, 4/3, 45/32, 3/2, 8/5, 5/3, 9/5, 15/8, 2];
+    const HARMONIC = [1, 17/16, 9/8, 19/16, 5/4, 21/16, 11/8, 3/2, 13/8, 27/16, 7/4, 15/8, 2];
+    
+    const BASE_FREQ = 55; // A1
+    
+    let audioCtx, masterGain, convolver, analyser, dataArray;
+    let currentMovement = 0;
+    let movementTime = 0;
+    let isPlaying = false;
+    let voices = [];
+    let mouse = { x: 0.5, y: 0.5 };
+    
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let W, H;
+    let particles = [];
+    let time = 0;
+
+    // ═══════════════════════════════════════════════════════════════
+    // AUDIO ENGINE
+    // ═══════════════════════════════════════════════════════════════
+
+    function createReverb(actx, duration = 6, decay = 3.5) {
+        const rate = actx.sampleRate;
+        const length = rate * duration;
+        const impulse = actx.createBuffer(2, length, rate);
+        for (let ch = 0; ch < 2; ch++) {
+            const data = impulse.getChannelData(ch);
+            for (let i = 0; i < length; i++) {
+                const env = Math.pow(1 - i / length, decay);
+                data[i] = (Math.random() * 2 - 1) * env;
+            }
+        }
+        const conv = actx.createConvolver();
+        conv.buffer = impulse;
+        return conv;
+    }
+
+    function initAudio() {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0;
+        
+        convolver = createReverb(audioCtx, 8, 3);
+        const reverbGain = audioCtx.createGain();
+        reverbGain.gain.value = 0.4;
+        
+        const dryGain = audioCtx.createGain();
+        dryGain.gain.value = 0.6;
+        
+        const compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.value = -20;
+        compressor.knee.value = 25;
+        compressor.ratio.value = 8;
+        compressor.attack.value = 0.005;
+        compressor.release.value = 0.2;
+        
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 4096;
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        
+        masterGain.connect(dryGain);
+        masterGain.connect(convolver);
+        convolver.connect(reverbGain);
+        dryGain.connect(compressor);
+        reverbGain.connect(compressor);
+        compressor.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        
+        masterGain.gain.linearRampToValueAtTime(0.8, audioCtx.currentTime + 8);
+        isPlaying = true;
+    }
+
+    function getFreq(scale, degree, octaveShift = 0) {
+        const octave = Math.floor(degree / scale.length);
+        const note = ((degree % scale.length) + scale.length) % scale.length;
+        return BASE_FREQ * scale[note] * Math.pow(2, octave + octaveShift);
+    }
+
+    function createVoice(freq, type = 'sine', gain = 0.1, detune = 0) {
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        const panner = audioCtx.createStereoPanner();
+        
+        osc.type = type;
+        osc.frequency.value = freq;
+        osc.detune.value = detune;
+        gainNode.gain.value = 0;
+        panner.pan.value = (Math.random() - 0.5) * 1.6;
+        
+        osc.connect(gainNode);
+        gainNode.connect(panner);
+        panner.connect(masterGain);
+        osc.start();
+        
+        return { osc, gain: gainNode, panner, baseFreq: freq, baseGain: gain };
+    }
+
+    function killVoice(voice, fadeTime = 2) {
+        const now = audioCtx.currentTime;
+        voice.gain.gain.linearRampToValueAtTime(0, now + fadeTime);
+        setTimeout(() => {
+            try { voice.osc.stop(); } catch(e) {}
+        }, fadeTime * 1000 + 100);
+    }
+
+    function clearVoices() {
+        voices.forEach(v => killVoice(v, 4));
+        voices = [];
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // MOVEMENT HARMONIES
+    // ═══════════════════════════════════════════════════════════════
+
+    function playMovement(index) {
+        clearVoices();
+        const m = MOVEMENTS[index];
+        const now = audioCtx.currentTime;
+        
+        switch(m.harmony) {
+            case 'cluster':
+                // Cluster microtonale - tutte le frequenze vicine insieme
+                for (let i = 0; i < 16; i++) {
+                    const freq = BASE_FREQ * (1 + i * 0.02);
+                    const v = createVoice(freq, 'sine', 0.03);
+                    v.gain.gain.linearRampToValueAtTime(v.baseGain, now + 5 + i * 0.3);
+                    voices.push(v);
+                }
+                // Rumore filtrato - la media letterale
+                const noise = createNoise();
+                voices.push(noise);
+                break;
+                
+            case 'dissonance':
+                // Tritoni e seconde minori - cattiveria armonica
+                const cruelIntervals = [1, 16/15, 45/32, 64/45, 15/8];
+                cruelIntervals.forEach((ratio, i) => {
+                    const freq = BASE_FREQ * 2 * ratio;
+                    const v = createVoice(freq, 'sawtooth', 0.025);
+                    v.gain.gain.linearRampToValueAtTime(v.baseGain, now + 2 + i * 0.5);
+                    voices.push(v);
+                    // Rinforzo un'ottava sotto
+                    const v2 = createVoice(freq / 2, 'triangle', 0.02);
+                    v2.gain.gain.linearRampToValueAtTime(v2.baseGain, now + 3 + i * 0.5);
+                    voices.push(v2);
+                });
+                break;
+                
+            case 'question':
+                // Frasi ascendenti che non risolvono - domande senza risposta
+                const questionNotes = [0, 2, 4, 5, 7, 9, 11, 12, 14];
+                questionNotes.forEach((deg, i) => {
+                    setTimeout(() => {
+                        if (currentMovement !== index) return;
+                        const freq = getFreq(JUST, deg, 1);
+                        const v = createVoice(freq, 'sine', 0.04);
+                        v.gain.gain.linearRampToValueAtTime(v.baseGain, audioCtx.currentTime + 0.5);
+                        v.gain.gain.linearRampToValueAtTime(v.baseGain * 0.3, audioCtx.currentTime + 4);
+                        voices.push(v);
+                    }, i * 2000);
+                });
+                break;
+                
+            case 'suspension':
+                // Accordi sospesi - mai risolti, sempre in mezzo
+                const sus = [0, 5, 7, 12, 17, 19]; // sus4 esteso
+                sus.forEach((deg, i) => {
+                    const freq = getFreq(PYTHAGOREAN, deg, 0);
+                    const v = createVoice(freq, 'sine', 0.035);
+                    v.gain.gain.linearRampToValueAtTime(v.baseGain, now + 3 + i * 0.8);
+                    voices.push(v);
+                    // Battimenti
+                    const v2 = createVoice(freq * 1.003, 'sine', 0.025);
+                    v2.gain.gain.linearRampToValueAtTime(v2.baseGain, now + 4 + i * 0.8);
+                    voices.push(v2);
+                });
+                break;
+                
+            case 'drone':
+                // Drone profondo - il centro gravitazionale
+                for (let octave = -1; octave <= 2; octave++) {
+                    const freq = BASE_FREQ * Math.pow(2, octave);
+                    const v = createVoice(freq, 'sine', 0.05 / (Math.abs(octave) + 1));
+                    v.gain.gain.linearRampToValueAtTime(v.baseGain, now + 6);
+                    voices.push(v);
+                    // Quinta giusta sopra - l'intervallo più stabile
+                    const v5 = createVoice(freq * 3/2, 'sine', 0.03 / (Math.abs(octave) + 1));
+                    v5.gain.gain.linearRampToValueAtTime(v5.baseGain, now + 8);
+                    voices.push(v5);
+                }
+                // Armonici naturali
+                for (let h = 2; h <= 12; h++) {
+                    const freq = BASE_FREQ * h;
+                    const v = createVoice(freq, 'sine', 0.015 / h);
+                    v.gain.gain.linearRampToValueAtTime(v.baseGain, now + 10);
+                    voices.push(v);
+                }
+                break;
+                
+            case 'extinction':
+                // Glissando verso il silenzio - gli estremi che muoiono
+                const extremeFreqs = [20, 40, 80, 160, 2000, 4000, 8000, 12000];
+                extremeFreqs.forEach((freq, i) => {
+                    const v = createVoice(freq, 'sine', 0.02);
+                    v.gain.gain.linearRampToValueAtTime(v.baseGain, now + 2);
+                    // Glissando verso il centro
+                    v.osc.frequency.linearRampToValueAtTime(220, now + m.duration - 10);
+                    v.gain.gain.linearRampToValueAtTime(0, now + m.duration - 5);
+                    voices.push(v);
+                });
+                break;
+                
+            case 'resolution':
+                // Finalmente una risoluzione - ma ambigua
+                const resolutionChord = [0, 4, 7, 11, 14, 16, 19, 23];
+                resolutionChord.forEach((deg, i) => {
+                    setTimeout(() => {
+                        if (currentMovement !== index) return;
+                        const freq = getFreq(HARMONIC, deg, 0);
+                        const v = createVoice(freq, 'sine', 0.035);
+                        const n = audioCtx.currentTime;
+                        v.gain.gain.linearRampToValueAtTime(v.baseGain, n + 3);
+                        voices.push(v);
+                    }, i * 3000);
+                });
+                // Aggiunge tonica molto bassa dopo un po'
+                setTimeout(() => {
+                    if (currentMovement !== index) return;
+                    const v = createVoice(BASE_FREQ / 2, 'sine', 0.06);
+                    v.gain.gain.linearRampToValueAtTime(v.baseGain, audioCtx.currentTime + 8);
+                    voices.push(v);
+                }, 30000);
+                break;
+        }
+        
+        updateDots();
+        showMovementTitle(m);
+    }
+
+    function createNoise() {
+        const bufferSize = 2 * audioCtx.sampleRate;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        
+        const node = audioCtx.createBufferSource();
+        node.buffer = buffer;
+        node.loop = true;
+        
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 300;
+        filter.Q.value = 0.3;
+        
+        const gain = audioCtx.createGain();
+        gain.gain.value = 0;
+        gain.gain.linearRampToValueAtTime(0.015, audioCtx.currentTime + 8);
+        
+        node.connect(filter);
+        filter.connect(gain);
+        gain.connect(masterGain);
+        node.start();
+        
+        return { osc: node, gain, filter, isNoise: true, baseGain: 0.015 };
+    }
+
+    function updateAudio() {
+        if (!isPlaying) return;
+        
+        const now = audioCtx.currentTime;
+        const m = MOVEMENTS[currentMovement];
+        
+        voices.forEach((v, i) => {
+            if (v.isNoise) {
+                // Rumore risponde al mouse
+                const targetFreq = 100 + mouse.x * 1500;
+                v.filter.frequency.linearRampToValueAtTime(targetFreq, now + 0.1);
+            } else {
+                // Modulazione sottile basata sul movimento
+                const modDepth = m.harmony === 'dissonance' ? 15 : 5;
+                const mod = Math.sin(time * 0.5 + i * 0.7) * modDepth * mouse.y;
+                v.osc.detune.linearRampToValueAtTime(mod, now + 0.1);
+                
+                // Pan dinamico
+                const panMod = Math.sin(time * 0.2 + i * 1.3) * 0.6;
+                v.panner.pan.linearRampToValueAtTime(panMod, now + 0.1);
+            }
+        });
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // VISUAL ENGINE
+    // ═══════════════════════════════════════════════════════════════
+
+    function resize() {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+        initParticles();
+    }
+
+    function initParticles() {
+        particles = [];
+        const count = Math.min(800, Math.floor(W * H / 2000));
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: Math.random() * W,
+                y: Math.random() * H,
+                vx: 0,
+                vy: 0,
+                size: 1 + Math.random() * 2,
+                phase: Math.random() * Math.PI * 2,
+                speed: 0.5 + Math.random() * 1.5
+            });
+        }
+    }
+
+    function draw() {
+        const m = MOVEMENTS[currentMovement];
+        
+        // Sfondo con fade
+        ctx.fillStyle = 'rgba(10, 9, 8, 0.08)';
+        ctx.fillRect(0, 0, W, H);
+        
+        const centerX = W / 2;
+        const centerY = H / 2;
+        
+        // Visualizzazione basata sul movimento
+        switch(m.visualStyle) {
+            case 'convergence':
+                drawConvergence(centerX, centerY, m.color);
+                break;
+            case 'sharp':
+                drawSharp(centerX, centerY, m.color);
+                break;
+            case 'symbols':
+                drawSymbols(centerX, centerY, m.color);
+                break;
+            case 'bridge':
+                drawBridge(centerX, centerY, m.color);
+                break;
+            case 'gravity':
+                drawGravity(centerX, centerY, m.color);
+                break;
+            case 'collapse':
+                drawCollapse(centerX, centerY, m.color);
+                break;
+            case 'nebula':
+                drawNebula(centerX, centerY, m.color);
+                break;
+        }
+        
+        // Frequenze dall'analyser
+        if (analyser) {
+            analyser.getByteFrequencyData(dataArray);
+            drawFrequencyRing(centerX, centerY, m.color);
+        }
+    }
+
+    function drawConvergence(cx, cy, color) {
+        // Tutte le particelle convergono verso il centro
+        particles.forEach((p, i) => {
+            const dx = cx - p.x;
+            const dy = cy - p.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            // Attrazione verso il centro
+            const attraction = 0.0003 * (1 + mouse.y);
+            p.vx += dx * attraction;
+            p.vy += dy * attraction;
+            
+            // Repulsione dal mouse
+            const mdx = mouse.x * W - p.x;
+            const mdy = mouse.y * H - p.y;
+            const mDist = Math.sqrt(mdx * mdx + mdy * mdy);
+            if (mDist < 150) {
+                const repel = (150 - mDist) * 0.002;
+                p.vx -= mdx / mDist * repel;
+                p.vy -= mdy / mDist * repel;
+            }
+            
+            // Frizione
+            p.vx *= 0.98;
+            p.vy *= 0.98;
+            
+            p.x += p.vx;
+            p.y += p.vy;
+            
+            // Reset se troppo vicino al centro
+            if (dist < 20) {
+                p.x = Math.random() * W;
+                p.y = Math.random() * H;
+                p.vx = p.vy = 0;
+            }
+            
+            const alpha = Math.min(0.6, dist / 200);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
+            ctx.fill();
+        });
+        
+        // Centro pulsante
+        const pulse = Math.sin(time * 0.8) * 0.3 + 0.7;
+        const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, 100 * pulse);
+        gradient.addColorStop(0, `rgba(${color.r}, ${color.g}, ${color.b}, 0.3)`);
+        gradient.addColorStop(0.5, `rgba(${color.r}, ${color.g}, ${color.b}, 0.1)`);
+        gradient.addColorStop(1, 'rgba(10, 9, 8, 0)');
+        ctx.beginPath();
+        ctx.arc(cx, cy, 100 * pulse, 0, Math.PI * 2);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+    }
+
+    function drawSharp(cx, cy, color) {
+        // Linee taglienti, angoli acuti
+        particles.forEach((p, i) => {
+            p.phase += 0.02 * p.speed;
+            
+            const angle = p.phase + i * 0.1;
+            const radius = 100 + Math.sin(time * 2 + i * 0.3) * 50 + (i % 100) * 3;
+            
+            const targetX = cx + Math.cos(angle) * radius;
+            const targetY = cy + Math.sin(angle) * radius;
+            
+            p.x += (targetX - p.x) * 0.05;
+            p.y += (targetY - p.y) * 0.05;
+            
+            // Linee che si incrociano
+            if (i % 8 === 0) {
+                ctx.beginPath();
+                ctx.moveTo(p.x, p.y);
+                const endX = p.x + Math.cos(angle + Math.PI/4) * 30;
+                const endY = p.y + Math.sin(angle + Math.PI/4) * 30;
+                ctx.lineTo(endX, endY);
+                ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, 0.3)`;
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+            }
+            
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * 0.5, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, 0.5)`;
+            ctx.fill();
+        });
+    }
+
+    function drawSymbols(cx, cy, color) {
+        // Cerchi concentrici come domande
+        for (let i = 0; i < 8; i++) {
+            const radius = 50 + i * 50 + Math.sin(time * 0.3 + i * 0.5) * 20;
+            const alpha = 0.1 + Math.sin(time * 0.5 + i * 0.3) * 0.05;
+            
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+        
+        // Punti interrogativi fatti di particelle
+        particles.forEach((p, i) => {
+            const questionPhase = (time * 0.5 + i * 0.01) % (Math.PI * 2);
+            const qRadius = 80 + (i % 50) * 2;
+            
+            // Forma del punto interrogativo
+            let px, py;
+            if (questionPhase < Math.PI * 1.5) {
+                const t = questionPhase / (Math.PI * 1.5);
+                px = cx + Math.cos(Math.PI * 0.5 - t * Math.PI * 1.2) * qRadius;
+                py = cy - 50 + Math.sin(Math.PI * 0.5 - t * Math.PI * 1.2) * qRadius * 0.5;
+            } else {
+                px = cx;
+                py = cy + qRadius * 0.3;
+            }
+            
+            p.x += (px - p.x) * 0.02;
+            p.y += (py - p.y) * 0.02;
+            
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * 0.8, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, 0.4)`;
+            ctx.fill();
+        });
+    }
+
+    function drawBridge(cx, cy, color) {
+        // Due masse separate, un ponte nel mezzo
+        const leftX = W * 0.25;
+        const rightX = W * 0.75;
+        
+        particles.forEach((p, i) => {
+            const isLeft = i % 2 === 0;
+            const targetX = isLeft ? leftX : rightX;
+            
+            // Alcune particelle formano il ponte
+            const isBridge = i % 20 === 0;
+            
+            if (isBridge) {
+                const bridgeProgress = (Math.sin(time * 0.3 + i * 0.1) + 1) / 2;
+                p.x += (leftX + (rightX - leftX) * bridgeProgress - p.x) * 0.02;
+                p.y += (cy + Math.sin(time + i) * 30 - p.y) * 0.02;
+            } else {
+                const spread = 80;
+                p.x += (targetX + (Math.random() - 0.5) * spread - p.x) * 0.01;
+                p.y += (cy + Math.sin(time * 0.5 + i * 0.1) * 100 - p.y) * 0.01;
+            }
+            
+            const alpha = isBridge ? 0.6 : 0.3;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * (isBridge ? 1.5 : 1), 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
+            ctx.fill();
+        });
+        
+        // Linea del ponte
+        ctx.beginPath();
+        ctx.moveTo(leftX, cy);
+        ctx.quadraticCurveTo(cx, cy + Math.sin(time) * 50, rightX, cy);
+        ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, 0.15)`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    function drawGravity(cx, cy, color) {
+        // Tutto orbita attorno al centro - gravità perfetta
+        particles.forEach((p, i) => {
+            const dx = cx - p.x;
+            const dy = cy - p.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            // Forza gravitazionale
+            const G = 500;
+            const force = G / (dist * dist + 100);
+            
+            // Velocità tangenziale
+            const tangentX = -dy / dist * p.speed * 0.5;
+            const tangentY = dx / dist * p.speed * 0.5;
+            
+            p.vx += dx / dist * force + tangentX * 0.1;
+            p.vy += dy / dist * force + tangentY * 0.1;
+            
+            p.vx *= 0.995;
+            p.vy *= 0.995;
+            
+            p.x += p.vx;
+            p.y += p.vy;
+            
+            // Respawn se esce
+            if (p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 300 + Math.random() * 200;
+                p.x = cx + Math.cos(angle) * radius;
+                p.y = cy + Math.sin(angle) * radius;
+                p.vx = tangentX;
+                p.vy = tangentY;
+            }
+            
+            // Scia orbitale
+            const alpha = Math.min(0.5, 50 / dist);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
+            ctx.fill();
+        });
+        
+        // Centro massiccio
+        const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, 80);
+        gradient.addColorStop(0, `rgba(${color.r}, ${color.g}, ${color.b}, 0.5)`);
+        gradient.addColorStop(0.5, `rgba(${color.r}, ${color.g}, ${color.b}, 0.2)`);
+        gradient.addColorStop(1, 'rgba(10, 9, 8, 0)');
+        ctx.beginPath();
+        ctx.arc(cx, cy, 80, 0, Math.PI * 2);
+        ctx.fillStyle = gradient;
+        ctx.fill();
+    }
+
+    function drawCollapse(cx, cy, color) {
+        // Tutto collassa verso il centro e scompare
+        const progress = movementTime / MOVEMENTS[currentMovement].duration;
+        const collapseForce = 0.001 + progress * 0.01;
+        
+        particles.forEach((p, i) => {
+            const dx = cx - p.x;
+            const dy = cy - p.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            
+            p.vx += dx * collapseForce;
+            p.vy += dy * collapseForce;
+            
+            p.vx *= 0.98;
+            p.vy *= 0.98;
+            
+            p.x += p.vx;
+            p.y += p.vy;
+            
+            // Fade con la distanza e il progresso
+            const distFade = Math.min(1, dist / 300);
+            const timeFade = 1 - progress * 0.8;
+            const alpha = distFade * timeFade * 0.5;
+            
+            if (dist > 5) {
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * (1 - progress * 0.5), 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
+                ctx.fill();
+            }
+        });
+        
+        // Buco nero centrale che cresce
+        const holeSize = 10 + progress * 50;
+        ctx.beginPath();
+        ctx.arc(cx, cy, holeSize, 0, Math.PI * 2);
+        ctx.fillStyle = '#0a0908';
+        ctx.fill();
+    }
+
+    function drawNebula(cx, cy, color) {
+        // Nebulosa diffusa - l'incertezza dell'intenzione
+        particles.forEach((p, i) => {
+            // Movimento browniano guidato
+            p.vx += (Math.random() - 0.5) * 0.5;
+            p.vy += (Math.random() - 0.5) * 0.5;
+            
+            // Leggera attrazione verso il centro
+            const dx = cx - p.x;
+            const dy = cy - p.y;
+            p.vx += dx * 0.0001;
+            p.vy += dy * 0.0001;
+            
+            // Attrazione verso il mouse
+            const mdx = mouse.x * W - p.x;
+            const mdy = mouse.y * H - p.y;
+            p.vx += mdx * 0.00005;
+            p.vy += mdy * 0.00005;
+            
+            p.vx *= 0.99;
+            p.vy *= 0.99;
+            
+            p.x += p.vx;
+            p.y += p.vy;
+            
+            // Wrap around
+            if (p.x < 0) p.x = W;
+            if (p.x > W) p.x = 0;
+            if (p.y < 0) p.y = H;
+            if (p.y > H) p.y = 0;
+            
+            // Glow diffuso
+            const alpha = 0.2 + Math.sin(time * 0.5 + i * 0.1) * 0.1;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * 2, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha * 0.3})`;
+            ctx.fill();
+            
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size * 0.8, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${alpha})`;
+            ctx.fill();
+        });
+    }
+
+    function drawFrequencyRing(cx, cy, color) {
+        const bars = 128;
+        const innerRadius = 150 + Math.sin(time * 0.5) * 20;
+        
+        for (let i = 0; i < bars; i++) {
+            const angle = (i / bars) * Math.PI * 2 - Math.PI / 2;
+            const value = dataArray[i] / 255;
+            const barHeight = value * 80;
+            
+            const x1 = cx + Math.cos(angle) * innerRadius;
+            const y1 = cy + Math.sin(angle) * innerRadius;
+            const x2 = cx + Math.cos(angle) * (innerRadius + barHeight);
+            const y2 = cy + Math.sin(angle) * (innerRadius + barHeight);
+            
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.strokeStyle = `rgba(${color.r}, ${color.g}, ${color.b}, ${value * 0.5})`;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // UI & FLOW
+    // ═══════════════════════════════════════════════════════════════
+
+    function showMovementTitle(m) {
+        const titleEl = document.getElementById('movementTitle');
+        const nameEl = document.getElementById('movementName');
+        const descEl = document.getElementById('movementDesc');
+        
+        nameEl.textContent = m.name;
+        descEl.textContent = m.desc;
+        
+        titleEl.classList.add('visible');
+        setTimeout(() => titleEl.classList.remove('visible'), 8000);
+    }
+
+    function updateDots() {
+        const container = document.getElementById('dots');
+        container.innerHTML = '';
+        MOVEMENTS.forEach((_, i) => {
+            const dot = document.createElement('div');
+            dot.className = 'movement-dot' + (i === currentMovement ? ' active' : '');
+            container.appendChild(dot);
+        });
+    }
+
+    function updateFrequencyDisplay() {
+        const display = document.getElementById('freqDisplay');
+        if (!voices.length) {
+            display.innerHTML = '';
+            return;
+        }
+        
+        const freqs = voices
+            .filter(v => !v.isNoise && v.osc.frequency)
+            .slice(0, 6)
+            .map(v => Math.round(v.osc.frequency.value) + ' Hz');
+        
+        display.innerHTML = freqs.map(f => `<span>${f}</span>`).join('');
+    }
+
+    function nextMovement() {
+        currentMovement = (currentMovement + 1) % MOVEMENTS.length;
+        movementTime = 0;
+        playMovement(currentMovement);
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        time += 0.016;
+        movementTime += 0.016;
+        
+        // Cambio movimento automatico
+        if (movementTime > MOVEMENTS[currentMovement].duration) {
+            nextMovement();
+        }
+        
+        draw();
+        updateAudio();
+        updateFrequencyDisplay();
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    // INIT
+    // ═══════════════════════════════════════════════════════════════
+
+    let avviata = false;
+    function avvia() {
+        if (avviata) return; avviata = true;
+        document.getElementById('start').classList.add('hidden');
+        try { initAudio(); } catch (e) {}
+        playMovement(0);
+    }
+    document.getElementById('start').addEventListener('click', avvia);
+    // in sala lo schermo entra da solo: la sinfonia parte senza tocco, il suono si sveglia al primo tocco
+    setTimeout(avvia, 3500);
+    window.addEventListener('pointermove', e => { mouse.x = e.clientX / W; mouse.y = e.clientY / H; });
+    window.addEventListener('pointerdown', e => {
+        mouse.x = e.clientX / W; mouse.y = e.clientY / H;
+        try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (err) {}
+    });
+
+    window.addEventListener('mousemove', e => {
+        mouse.x = e.clientX / W;
+        mouse.y = e.clientY / H;
+    });
+
+    window.addEventListener('resize', resize);
+
+    resize();
+    animate();
+    updateDots();
+    </script>
+</body>
+</html>

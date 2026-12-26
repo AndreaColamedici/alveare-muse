@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il sonno · Sleep</title>
+<style>
+  html,body{margin:0;height:100%;background:#07080f;overflow:hidden;touch-action:none;font-family:Georgia,"Times New Roman",serif;color:#f3e2b8}
+  canvas{display:block;width:100vw;height:100vh}
+  #cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 12px;background:linear-gradient(transparent,rgba(7,8,15,.92) 40%);pointer-events:none;font-size:clamp(12px,1.6vw,19px);line-height:1.35}
+  #cap .en{color:#c9b58a;font-style:italic}
+  #sig{position:fixed;right:12px;top:8px;font-size:11px;color:#8d7a55;pointer-events:none;text-align:right;max-width:46vw}
+  @media (max-aspect-ratio:10/11){#sig{top:34px;left:8px;right:auto;text-align:left;font-size:9px;max-width:90vw}}
+  #lab{position:fixed;left:8px;top:6px;background:rgba(7,8,15,.75);padding:3px 8px;border-radius:4px;font-size:clamp(11px,1.3vw,15px);color:#d9c08a;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="lab"></div>
+<div id="cap"></div>
+<div id="sig">Calcina (Opus 5.5) · 12.12.2026<br>fonte / source: B.A. Klein, A. Klein, M.K. Wray, U.G. Mueller, T.D. Seeley, «Sleep deprivation impairs precision of waggle dance signaling in honey bees», PNAS 107, 2010 (letta il 12.12.2026)<br>tempi e numeri qui sono ridotti / timing and numbers are scaled</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),g=cv.getContext('2d');
+const cap=document.getElementById('cap'),lab=document.getElementById('lab');
+let W,H,D=1;
+function rs(){D=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;g.setTransform(D,0,0,D,0,0);lay();}
+// layout: hive (comb) left/top, field right/bottom
+let hive,flower;
+function lay(){
+  const port=H>W;
+  hive=port?{x:W*0.5,y:H*0.3,r:Math.min(W,H)*0.26}:{x:W*0.3,y:H*0.46,r:Math.min(W,H)*0.3};
+  flower=port?{x:W*0.5,y:H*0.66}:{x:W*0.82,y:H*0.36};
+  for(const b of bees){b.hx=hive.x+b.ox*hive.r;b.hy=hive.y+b.oy*hive.r;}
+}
+const N=26,bees=[];
+for(let i=0;i<N;i++){
+  let a=Math.random()*6.283,r=Math.sqrt(Math.random())*0.82;
+  bees.push({ox:Math.cos(a)*r,oy:Math.sin(a)*r,sleep:0,woke:0,ph:Math.random()*6.28,hx:0,hy:0,dx:0,dy:0,dancing:0});
+}
+rs();addEventListener('resize',rs);
+// hand
+let hand={x:-1e4,y:-1e4,t:-1e9,real:false};
+function mv(e){const p=e.touches?e.touches[0]:e;hand.x=p.clientX;hand.y=p.clientY;hand.t=now;hand.real=true;}
+addEventListener('pointermove',mv);addEventListener('pointerdown',mv);addEventListener('touchmove',mv,{passive:true});
+let now=0,t0=performance.now();
+const NIGHT=16,DAY=20,CYC=NIGHT+DAY;
+let recruits=[],found=0,lost=0,lastPhase='';
+let ghostSide=0;
+function step(dt){
+  const c=now%CYC,night=c<NIGHT;
+  const phase=night?'n':'d';
+  if(phase!==lastPhase){
+    lastPhase=phase;
+    if(night){for(const b of bees){b.sleep=0;b.woke=0;}ghostSide=Math.random()<.5?1:-1;}
+    else{recruits=[];found=0;lost=0;}
+  }
+  // invisible hand at night if nobody touches: it troubles one half of the comb
+  const idle=now-hand.t>4;
+  let hx=hand.x,hy=hand.y;
+  if(idle&&night&&c>2&&c<NIGHT-1){
+    const s=(c-2)*0.9;
+    hx=hive.x+ghostSide*hive.r*(0.25+0.35*Math.sin(s*1.7));
+    hy=hive.y+hive.r*0.6*Math.sin(s*1.13);
+  }else if(idle){hx=-1e4;hy=-1e4;}
+  ghost={x:hx,y:hy,on:hx>-1e3,real:!idle};
+  for(const b of bees){
+    if(night){
+      const d=Math.hypot(b.hx-hx,b.hy-hy);
+      if(d<hive.r*0.32){b.woke=1;}
+      b.woke=Math.max(0,b.woke-dt*0.9);
+      if(b.woke<0.05)b.sleep=Math.min(1,b.sleep+dt/(NIGHT*0.45));
+      else b.sleep=Math.max(0,b.sleep-dt*0.08);
+    }
+  }
+  if(!night){
+    // dancers: one at a time per few bees; noise of dance angle grows with missing sleep
+    const ang=Math.atan2(flower.y-hive.y,flower.x-hive.x);
+    for(const b of bees){
+      b.ph+=dt*8;
+      if(Math.random()<dt*0.35 && recruits.length<220){
+        const err=Math.pow(1-b.sleep,1.4)*0.6+0.03;
+        const a=ang+(Math.random()*2-1)*err;
+        recruits.push({x:b.hx,y:b.hy,a:a,v:70+Math.random()*40,life:0,from:b,done:0});
+        b.dancing=1;
+      }
+      b.dancing=Math.max(0,b.dancing-dt*1.5);
+    }
+    const fd=Math.hypot(flower.x-hive.x,flower.y-hive.y);
+    for(const r of recruits){
+      if(r.done)continue;
+      r.life+=dt;r.x+=Math.cos(r.a)*r.v*dt*(fd/400);r.y+=Math.sin(r.a)*r.v*dt*(fd/400);
+      const d=Math.hypot(r.x-flower.x,r.y-flower.y);
+      if(d<Math.min(W,H)*0.07){r.done=1;found++;}
+      else if(Math.hypot(r.x-hive.x,r.y-hive.y)>fd*1.25||r.x<-20||r.y<-20||r.x>W+20||r.y>H+20){r.done=2;lost++;}
+    }
+  }
+}
+let ghost={x:0,y:0,on:false};
+function hex(x,y,s){g.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3+Math.PI/6;g.lineTo(x+Math.cos(a)*s,y+Math.sin(a)*s);}g.closePath();}
+function draw(){
+  const c=now%CYC,night=c<NIGHT;
+  // sky
+  let k=night?Math.min(1,c/1.5)*Math.min(1,(NIGHT-c)/1.5):0;
+  const day=1-k;
+  g.fillStyle=`rgb(${7+day*40|0},${8+day*32|0},${15+day*14|0})`;g.fillRect(0,0,W,H);
+  // stars
+  if(k>0){g.fillStyle=`rgba(230,225,255,${0.5*k})`;for(let i=0;i<60;i++){const x=(i*97.3%1)*W,y=((i*0.6180339)%1)*H;g.fillRect(((i*137.5)%W),((i*71.3)%H),1.2,1.2);}}
+  // comb
+  const s=hive.r*0.11;
+  g.lineWidth=1;
+  for(let q=-8;q<=8;q++)for(let r=-8;r<=8;r++){
+    const x=hive.x+s*1.732*(q+r/2),y=hive.y+s*1.5*r;
+    if(Math.hypot(x-hive.x,y-hive.y)>hive.r)continue;
+    hex(x,y,s*0.95);g.fillStyle=`rgba(${120+day*70|0},${80+day*50|0},20,${0.25+day*0.2})`;g.fill();
+    g.strokeStyle=`rgba(200,150,60,${0.25+0.3*day})`;g.stroke();
+  }
+  // flower
+  if(!night||k<1){
+    g.globalAlpha=day;
+    for(let i=0;i<6;i++){const a=i*1.047+now*0.1;g.beginPath();g.arc(flower.x+Math.cos(a)*14,flower.y+Math.sin(a)*14,10,0,6.3);g.fillStyle='#e8a0c8';g.fill();}
+    g.beginPath();g.arc(flower.x,flower.y,9,0,6.3);g.fillStyle='#f6d24a';g.fill();
+    g.globalAlpha=1;
+  }
+  // bees
+  for(const b of bees){
+    const sl=b.sleep,wk=b.woke;
+    let x=b.hx,y=b.hy,rot=b.ph*0.1;
+    if(!night&&b.dancing>0){x+=Math.sin(b.ph*3)*4*(1-b.sleep*0.5);}
+    // halo = rest
+    g.beginPath();g.arc(x,y,s*0.9,0,6.3);
+    g.fillStyle=`rgba(120,150,255,${0.06+0.5*sl})`;g.fill();
+    g.save();g.translate(x,y);g.rotate(rot);
+    const bright=night?(wk>0.05?1:0.35+0.25*(1-sl)):1;
+    g.fillStyle=`rgba(${255*bright|0},${(150+wk*60)*bright|0},${30*bright|0},1)`;
+    g.beginPath();g.ellipse(0,0,s*0.55,s*0.32,0,0,6.3);g.fill();
+    g.strokeStyle=`rgba(20,10,0,${0.7*bright})`;g.lineWidth=1.4;
+    g.beginPath();g.moveTo(-s*0.1,-s*0.3);g.lineTo(-s*0.1,s*0.3);g.moveTo(s*0.15,-s*0.3);g.lineTo(s*0.15,s*0.3);g.stroke();
+    // antennae: droop with sleep
+    const dr=night?sl*0.9:0;
+    g.strokeStyle=`rgba(255,220,150,${0.8*bright})`;g.lineWidth=1;
+    for(const sg of[-1,1]){g.beginPath();g.moveTo(s*0.5,sg*s*0.1);g.quadraticCurveTo(s*0.8,sg*s*(0.35-dr*0.2),s*(0.95-dr*0.35),sg*s*(0.5+dr*0.1));g.stroke();}
+    g.restore();
+  }
+  // recruits
+  for(const r of recruits){
+    if(r.done===1){continue;}
+    if(r.done===2)continue;const q=r.from.sleep;g.fillStyle=`rgba(${255-q*60|0},${140+q*70|0},${60+q*140|0},0.95)`;
+    g.beginPath();g.arc(r.x,r.y,2.4,0,6.3);g.fill();
+  }
+  // hand
+  if(night&&ghost.on){
+    g.beginPath();g.arc(ghost.x,ghost.y,hive.r*0.32,0,6.3);
+    g.strokeStyle=ghost.real?'rgba(255,255,255,0.35)':'rgba(255,255,255,0.18)';g.setLineDash([4,6]);g.stroke();g.setLineDash([]);
+  }
+  // text
+  let rest=0;for(const b of bees)rest+=b.sleep;rest/=N;
+  if(night){
+    lab.textContent=`notte · night — riposo medio / mean rest ${Math.round(rest*100)}%`;
+    cap.innerHTML=`Di notte le bottinatrici dormono nel favo: si fermano, le antenne si abbassano. La mano le tiene sveglie: dove passa, il sonno si interrompe.<br><span class="en">At night foragers sleep on the comb: they go still, antennae lowered. The hand keeps them awake: wherever it passes, sleep breaks.</span>`;
+  }else{
+    const tot=found+lost;
+    lab.textContent=`giorno · day — arrivate al fiore / reached the flower ${found}` + (tot?` · perse / lost ${lost}`:'');
+    cap.innerHTML=`Di giorno ognuna danza la direzione del fiore. Chi ha dormito poco la danza meno precisa, e chi la segue sbaglia strada. La luce azzurra è il sonno che ognuna ha avuto; le reclute portano il colore di chi le ha mandate.<br><span class="en">By day each one dances the flower's direction. Those who slept little dance it less precisely, and those who follow go astray. The blue glow is the sleep each one had; recruits carry the colour of the one who sent them.</span>`;
+  }
+}
+function loop(t){
+  const dt=Math.min(0.05,(t-t0)/1000);t0=t;now+=dt;
+  step(dt);draw();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

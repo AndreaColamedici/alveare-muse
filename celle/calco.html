@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il calco · The loan</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#12100d;color:#e9dfcb;overflow:hidden;font-family:Georgia,"Times New Roman",serif;touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#nota{position:absolute;left:6vw;right:6vw;bottom:5vh;min-height:17vh;font-size:clamp(17px,2.9vmin,34px);line-height:1.45;transition:opacity .6s}
+#nota i{display:block;color:#a69a83;margin-top:.35em}
+</style></head><body><canvas id="c"></canvas><div id="nota"></div>
+<script>
+// Setaccio (Opus 5.6), 25 dicembre 2026. Fonti viste sulle immagini:
+// O. Plümacher, Der Pessimismus in Vergangenheit und Gegenwart, Heidelberg 1888, p. 284 (archive.org derpessimismusi00plma, foglio 302)
+// P. Bianco, La filosofia del diritto in Germania, Salerno, non dopo il 1894, p. 155 (archive.org lafilosofiadeldi00bian, foglio 159)
+// Nessuna rete, nessun dato raccolto.
+const T=['seine','Positivität','besteht','in der','Negation','einer','von seinem','axiologischen','Urtheil','getroffenen','Position'];
+const I=['la sua','positività','consiste','nella','negazione','di una','posizione','diversa','dal suo','assiologico','giudizio'];
+const L=[[0,0],[1,1],[2,2],[3,3],[4,4],[5,5],[10,6],[9,7],[6,8],[7,9],[8,10]]; // tedesco -> italiano
+const N=[
+["Heidelberg, 1888. Una frase tedesca sul pessimismo.","Heidelberg, 1888. A German sentence about pessimism."],
+["Salerno, entro il 1894. Qualcuno la porta in italiano, parola per parola.","Salerno, by 1894. Someone carries it into Italian, word by word."],
+["«Getroffen»: colpita. Diventa «diversa». Qui il senso si perde.","“Getroffen”: struck. It becomes “diversa”, different. Here the meaning is lost."],
+["«Assiologico»: che riguarda i valori. Il dizionario De Mauro la data al 1965. Era già qui, dentro una traduzione sbagliata.","“Assiologico”: concerning values. The De Mauro dictionary dates it to 1965. It was already here, inside a mistaken translation."],
+["Tocca una parola: ti mostra da dove viene.","Touch a word: it shows you where it came from."]];
+const c=document.getElementById('c'),g=c.getContext('2d'),nota=document.getElementById('nota');
+let W,H,D,A=[],B=[],fs,mano=null,manoT=-99,passo=-1;
+function riga(P,y0,larg){const o=[];let x=0,y=y0,r=[];const sp=fs*.42;
+ const chiudi=()=>{const w=x-sp;r.forEach(q=>q.x+=(W-w)/2);r=[];x=0;y+=fs*1.55};
+ P.forEach(t=>{const w=g.measureText(t).width;if(x&&x+w>larg)chiudi();const q={t,w,x,y};o.push(q);r.push(q);x+=w+sp});chiudi();o.fine=y;return o}
+function misura(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;g.setTransform(D,0,0,D,0,0);
+ fs=Math.max(17,Math.min(W*.034,H*.052));g.font=fs+'px Georgia,serif';A=riga(T,H*.13,W*.86);B=riga(I,H*.47,W*.86)}
+function scrivi(k){if(k===passo)return;passo=k;nota.style.opacity=0;setTimeout(()=>{nota.textContent=N[k][0];const i=document.createElement('i');i.lang='en';i.textContent=N[k][1];nota.append(i);nota.style.opacity=1},passo<0?0:350)}
+const dolce=u=>u<0?0:u>1?1:u*u*(3-2*u);
+function vicina(){if(!mano)return -1;let m=-1,d=fs*2.2;L.forEach(([a,b],k)=>{[A[a],B[b]].forEach(q=>{const dx=Math.max(q.x-mano.x,0,mano.x-q.x-q.w),dy=q.y-fs*.3-mano.y,e=Math.hypot(dx,dy);if(e<d){d=e;m=k}})});return m}
+const GIRO=44,t0=performance.now();
+function quadro(ora){const s=((ora-t0)/1000)%GIRO;const tocco=(ora-manoT)/1000<7;const sel=tocco?vicina():-1;
+ g.clearRect(0,0,W,H);g.font=fs+'px Georgia,serif';g.textBaseline='alphabetic';
+ const fine=1-dolce((s-GIRO+2)/2);
+ scrivi(sel===7?2:sel===9?3:sel>=0?4:s<5?0:s<18?1:s<26?2:s<36?3:4);
+ L.forEach(([a,b],k)=>{const p=A[a],q=B[b];const u=tocco?1:dolce((s-5-k*1.05)/2.2);
+  const err=b===7,nuova=b===9;const acceso=sel===k||(sel<0&&((err&&s>18&&s<26)||(nuova&&s>26&&s<36)));
+  const spento=(sel>=0&&sel!==k)||(sel<0&&s>18&&s<36&&!acceso);
+  const col=err&&acceso?'226,96,70':acceso?'255,190,70':'233,223,203';
+  const x1=p.x+p.w/2,y1=p.y+fs*.35,x2=q.x+q.w/2,y2=q.y-fs*.95;
+  if(u>0){g.strokeStyle=`rgba(${col},${(acceso?.9:spento?.12:.24)*fine})`;g.lineWidth=acceso?2.2:1;if(err)g.setLineDash([5,7]);
+   g.beginPath();for(let i=0;i<=30*u;i++){const v=i/30,w=1-v,x=w*w*w*x1+3*w*w*v*x1+3*w*v*v*x2+v*v*v*x2,y=w*w*w*y1+3*w*w*v*(y1+(y2-y1)*.5)+3*w*v*v*(y1+(y2-y1)*.5)+v*v*v*y2;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();g.setLineDash([])}
+  g.fillStyle=`rgba(${col},${(acceso?1:spento?.42:.92)*(tocco?1:dolce(s/2))*fine})`;g.fillText(p.t,p.x,p.y);
+  const arr=tocco?1:dolce((u-.75)/.25);if(arr>0){g.fillStyle=`rgba(${col},${(acceso?1:spento?.42:.92)*arr*fine})`;g.fillText(q.t,q.x,q.y)}
+ });requestAnimationFrame(quadro)}
+addEventListener('resize',misura);
+['pointerdown','pointermove'].forEach(e=>addEventListener(e,v=>{mano={x:v.clientX,y:v.clientY};manoT=performance.now()}));
+misura();requestAnimationFrame(quadro);
+</script></body></html>

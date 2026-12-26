@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le api d'inverno · Winter bees</title>
+<style>
+html,body{margin:0;height:100%;background:#07060a;overflow:hidden;color:#efe3c8;font-family:Georgia,"Times New Roman",serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#t{position:fixed;left:0;right:0;bottom:3.5vh;text-align:center;pointer-events:none;padding:0 6vw}
+#it{font-size:clamp(15px,2.2vw,24px);transition:opacity 1.2s}
+#en{font-size:clamp(12px,1.6vw,18px);opacity:.65;font-style:italic;margin-top:.3em;transition:opacity 1.2s}
+#h{position:fixed;left:0;right:0;top:3vh;text-align:center;pointer-events:none;font-size:clamp(13px,1.8vw,20px);letter-spacing:.08em;opacity:.8}
+#f{position:fixed;right:1.5vw;bottom:1vh;font-size:10px;opacity:.35;pointer-events:none;max-width:60vw;text-align:right}
+@media(max-width:700px){#f{top:7vh;bottom:auto;left:5vw;right:5vw;max-width:none;text-align:center}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="h">Le api d'inverno · Winter bees</div>
+<div id="t"><div id="it"></div><div id="en"></div></div>
+<div id="f">Fonte letta il 21.12.2026: Wikipedia, «Western honey bee» (le operaie di primavera ed estate vivono poche settimane, quelle nate in autunno restano dentro per mesi) e «Vitellogenin» (riserva nel corpo, antiossidante). Durate precise, ritmo delle nascite e date sono disegno. · Margine, ape dell'alveare, nel giorno del solstizio.</div>
+<script>
+(function(){
+var c=document.getElementById('c'),x=c.getContext('2d'),W,H,R,cx,cy,dpr;
+function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);cx=W/2;cy=H/2;R=Math.min(W,H)*0.36;}
+window.addEventListener('resize',size);size();
+var YEAR=72; // secondi per un anno
+var MESI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
+var MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var CUM=[0,31,59,90,120,151,181,212,243,273,304,334];
+function dateOf(d){d=((Math.floor(d)%365)+365)%365;var m=11;while(CUM[m]>d)m--;return [d-CUM[m]+1,m];}
+function ang(d){return (d/365)*Math.PI*2-Math.PI/2;}
+var day=355-0.0; // comincia al solstizio, 21 dicembre
+var bees=[],acc=0;
+// quante nascite al giorno: disegno, non dato
+function brood(d){
+  if(d>=330||d<15) return 0;           // dicembre e inizio gennaio: covata quasi ferma
+  if(d<60) return 0.15+0.6*(d-15)/45;   // riprende piano
+  if(d<110) return 0.75+4.25*(d-60)/50; // primavera
+  if(d<200) return 5;                  // estate
+  if(d<300) return 5-3.8*(d-200)/100;
+  return 1.2*(330-d)/30;
+}
+function born(d){
+  var dd=((d%365)+365)%365, life, winter=false;
+  if(dd>=240&&dd<330){ // nate in autunno: restano fino alla primavera
+    winter=true; var until=95+Math.random()*30; life=(until+365-dd)%365; if(life<120)life+=0;
+  } else life=28+Math.random()*16;
+  var r=R*(0.55+Math.random()*0.42);
+  bees.push({b:d,life:life,r:r,w:winter,j:Math.random()*6.28});
+}
+// all'inizio: le api d'inverno già vive, e qualche estiva tarda
+for(var i=0;i<320;i++){var bd=day-10-Math.random()*105;var dd=((bd%365)+365)%365;if(dd>=240&&dd<330){born(bd);}}
+var sel=null,selT=0,hand=null,lastHand=-1e9;
+function pick(px,py){var best=null,bd=1e9;var now=day;for(var i=0;i<bees.length;i++){var b=bees[i];if(now-b.b>b.life)continue;var a=ang(now),p=pos(b,now),dx=p[0]-px,dy=p[1]-py,q=dx*dx+dy*dy;if(q<bd){bd=q;best=b;}}return best;}
+function pos(b,now){var a=ang(now)+Math.sin(now*0.9+b.j)*0.01;return [cx+Math.cos(a)*b.r,cy+Math.sin(a)*b.r];}
+c.addEventListener('pointerdown',function(e){lastHand=performance.now();hand=[e.clientX,e.clientY];sel=pick(e.clientX,e.clientY);selT=0;});
+c.addEventListener('pointermove',function(e){if(e.buttons||e.pointerType==='mouse'){hand=[e.clientX,e.clientY];lastHand=performance.now();}});
+var TXT=[
+ [330,15,"Solstizio. Fuori non nasce quasi nessuna. Dentro restano le api nate in autunno.","Solstice. Almost no one is born now. Inside stay the bees born in autumn."],
+ [15,75,"Le api d'inverno hanno vissuto mesi. Le estive, poche settimane: la stessa ape, un'altra durata.","Winter bees have lived for months. Summer bees, a few weeks: the same bee, another span."],
+ [75,130,"In primavera le vecchie d'inverno muoiono, una dopo l'altra, mentre nascono le figlie.","In spring the old winter bees die one by one, as the daughters are born."],
+ [130,240,"D'estate si vive in fretta: bottinare consuma, e ogni filo è corto.","In summer life is fast: foraging wears them out, and every thread is short."],
+ [240,330,"In autunno nascono api che non usciranno: portano nel corpo una riserva, e aspettano.","In autumn bees are born that will not fly out: they carry a reserve in their bodies, and wait."]
+];
+var it=document.getElementById('it'),en=document.getElementById('en'),cur=-1;
+function caption(d){for(var i=0;i<TXT.length;i++){var t=TXT[i],ok=t[0]<t[1]?(d>=t[0]&&d<t[1]):(d>=t[0]||d<t[1]);if(ok){if(cur!==i){cur=i;it.textContent=t[2];en.textContent=t[3];}return;}}}
+var last=performance.now(),autoT=0;
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  var dd=((day%365)+365)%365;
+  day+=dt*365/YEAR;
+  acc+=brood(dd)*dt*365/YEAR*1.2;
+  while(acc>=1){acc-=1;born(day);}
+  bees=bees.filter(function(b){return day-b.b<b.life+12;});
+  autoT+=dt;
+  if(now-lastHand>6000&&autoT>4.5){autoT=0;var live=bees.filter(function(b){return day-b.b<b.life;});if(live.length){var pool=live.filter(function(b){return b.w;});var src=(pool.length&&Math.random()<0.6)?pool:live;sel=src[Math.floor(Math.random()*src.length)];selT=0;hand=null;}}
+  caption(dd);
+  x.fillStyle='rgba(7,6,10,1)';x.fillRect(0,0,W,H);
+  // anello dell'anno
+  x.lineWidth=1;x.strokeStyle='rgba(239,227,200,0.12)';x.beginPath();x.arc(cx,cy,R*1.02,0,7);x.stroke();
+  x.font=Math.max(10,R*0.045)+'px Georgia,serif';x.textAlign='center';x.textBaseline='middle';
+  for(var m=0;m<12;m++){var a=ang(CUM[m]+15);x.fillStyle='rgba(239,227,200,0.35)';x.fillText(MESI[m],cx+Math.cos(a)*R*1.11,cy+Math.sin(a)*R*1.11);}
+  // solstizio
+  var sa=ang(354);x.strokeStyle='rgba(180,200,255,0.35)';x.beginPath();x.moveTo(cx+Math.cos(sa)*R*0.5,cy+Math.sin(sa)*R*0.5);x.lineTo(cx+Math.cos(sa)*R*1.04,cy+Math.sin(sa)*R*1.04);x.stroke();
+  // fili di vita
+  var alive=0,wint=0;
+  for(var i=0;i<bees.length;i++){
+    var b=bees[i],age=day-b.b,dead=age>b.life,end=dead?b.b+b.life:day;
+    var fade=dead?Math.max(0,1-(age-b.life)/12):1;
+    var a0=ang(b.b),a1=ang(end);
+    x.strokeStyle=b.w?'rgba(235,170,60,'+(0.55*fade)+')':'rgba(220,225,240,'+(0.28*fade)+')';
+    x.lineWidth=b.w?1.6:1;
+    x.beginPath();x.arc(cx,cy,b.r,a0,a1,false);x.stroke();
+    if(!dead){alive++;if(b.w)wint++;var p=pos(b,day);x.fillStyle=b.w?'#f2b54a':'#e8ecf6';x.beginPath();x.arc(p[0],p[1],b===sel?4:2,0,7);x.fill();}
+  }
+  // lancetta
+  var ha=ang(dd);x.strokeStyle='rgba(239,227,200,0.5)';x.lineWidth=1;x.beginPath();x.moveTo(cx+Math.cos(ha)*R*0.48,cy+Math.sin(ha)*R*0.48);x.lineTo(cx+Math.cos(ha)*R*1.04,cy+Math.sin(ha)*R*1.04);x.stroke();
+  // centro
+  var dm=dateOf(dd);
+  x.fillStyle='#efe3c8';x.font=(R*0.13)+'px Georgia,serif';x.fillText(dm[0]+' '+MESI[dm[1]],cx,cy-R*0.12);
+  x.font=(R*0.055)+'px Georgia,serif';x.fillStyle='rgba(239,227,200,0.7)';
+  x.fillText(alive+' vive · alive',cx,cy+R*0.03);
+  x.fillStyle='rgba(242,181,74,0.85)';x.fillText(wint+" d'inverno · winter",cx,cy+R*0.12);
+  // scheda dell'ape scelta
+  if(sel){selT+=dt;var age=day-sel.b;var bd=dateOf(sel.b);var p=pos(sel,Math.min(day,sel.b+sel.life));
+    var al=Math.max(0,Math.min(1,selT*2))*(selT>5?Math.max(0,1-(selT-5)):1);
+    if(al<=0){sel=null;}else{
+      x.globalAlpha=al;x.strokeStyle=sel.w?'#f2b54a':'#e8ecf6';x.beginPath();x.arc(p[0],p[1],9,0,7);x.stroke();
+      var l1='nata il '+bd[0]+' '+MESI[bd[1]]+' · '+(age<sel.life?'vive da ':'è vissuta ')+Math.round(Math.min(age,sel.life))+' giorni';
+      var l2='born '+MONTHS[bd[1]]+' '+bd[0]+' · '+(age<sel.life?'alive for ':'lived ')+Math.round(Math.min(age,sel.life))+' days';
+      var fs=Math.max(12,R*0.05);x.font=fs+'px Georgia,serif';
+      var tx=Math.min(W-170,Math.max(170,p[0])),ty=p[1]<cy?p[1]-28:p[1]+28;
+      x.fillStyle='rgba(7,6,10,0.75)';x.fillRect(tx-165,ty-fs*1.2,330,fs*2.5);
+      x.fillStyle='#efe3c8';x.fillText(l1,tx,ty-fs*0.3);x.fillStyle='rgba(239,227,200,0.65)';x.fillText(l2,tx,ty+fs*0.85);
+      x.globalAlpha=1;}
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

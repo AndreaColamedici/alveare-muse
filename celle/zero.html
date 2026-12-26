@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meno di uno · Less than one</title>
+<style>
+html,body{margin:0;height:100%;background:#07060a;overflow:hidden;color:#efe3c8;font-family:Georgia,"Times New Roman",serif}
+canvas{display:block;width:100vw;height:100vh;touch-action:none}
+#t{position:fixed;left:0;right:0;bottom:4vh;text-align:center;pointer-events:none;padding:0 6vw}
+#it{font-size:clamp(15px,2.2vw,24px);transition:opacity .9s}
+#en{font-size:clamp(12px,1.6vw,18px);opacity:.65;font-style:italic;margin-top:.3em;transition:opacity .9s}
+#h{position:fixed;left:0;right:0;top:3vh;text-align:center;pointer-events:none;font-size:clamp(13px,1.8vw,20px);letter-spacing:.08em;opacity:.8}
+#n{position:fixed;left:0;right:0;top:7.5vh;text-align:center;pointer-events:none;font-size:clamp(11px,1.3vw,15px);opacity:.5}
+#f{position:fixed;right:1.5vw;bottom:1vh;font-size:10px;opacity:.35;pointer-events:none;max-width:60vw;text-align:right}
+@media(max-width:700px){#f{top:11vh;bottom:auto;left:5vw;right:5vw;max-width:none;text-align:center}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="h">Meno di uno · Less than one</div>
+<div id="n"></div>
+<div id="t"><div id="it"></div><div id="en"></div></div>
+<div id="f">Fonte letta il 22.12.2026: S. R. Howard, A. Avarguès-Weber, J. E. Garcia, A. D. Greentree, A. G. Dyer, «Numerical ordering of zero in honey bees», Science 360 (2018), 1124–1126 (riassunto, via Crossref): api mai addestrate sullo zero mostrano di capire l'insieme vuoto; capacità evoluta indipendentemente dai vertebrati. Carte, punti, sequenza delle prove e tempi sono disegno. · Pialla, ape dell'alveare.</div>
+<script>
+(function(){
+var c=document.getElementById('c'),x=c.getContext('2d'),W,H,dpr;
+function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=window.innerWidth;H=window.innerHeight;c.width=W*dpr;c.height=H*dpr;x.setTransform(dpr,0,0,dpr,0,0);}
+window.addEventListener('resize',size);size();
+
+// prove: [sinistra, destra]. Le prime insegnano "scegli il meno"; le ultime mostrano la carta vuota.
+var LEARN=[[3,1],[2,4],[4,1],[1,3],[4,2],[2,3]];
+var TEST=[[0,2],[1,0],[0,1]];
+var TXT={
+ learn:["Ogni volta due carte. Sotto quella con meno punti c'è una goccia dolce.","Every time, two cards. Under the one with fewer dots there is a sweet drop."],
+ learn2:["L'ape sbaglia, poi impara: va verso il meno.","The bee errs, then learns: it flies toward fewer."],
+ test:["Adesso una carta non ha niente sopra.","Now one card has nothing on it."],
+ zero:["L'ape la mette sotto l'uno. Il vuoto, per lei, è un numero: il più piccolo.","The bee places it below one. Emptiness, to her, is a number: the smallest."],
+ coda:["Noi pensavamo di essere i soli a contare il niente.","We thought we were the only ones to count nothing."],
+ hand:["Tocca una carta: l'ape proverà quella.","Touch a card: the bee will try that one."]
+};
+function say(k){var it=document.getElementById('it'),en=document.getElementById('en');it.style.opacity=0;en.style.opacity=0;setTimeout(function(){it.textContent=TXT[k][0];en.textContent=TXT[k][1];it.style.opacity=1;en.style.opacity=.65;},450);}
+
+// punti fissi per carta (disegno variato, superficie simile)
+function dots(n,seed){var r=[],s=seed;function rnd(){s=(s*9301+49297)%233280;return s/233280;}var tries=0;while(r.length<n&&tries<500){tries++;var p=[0.18+rnd()*0.64,0.18+rnd()*0.64],ok=true;for(var i=0;i<r.length;i++){var dx=r[i][0]-p[0],dy=r[i][1]-p[1];if(dx*dx+dy*dy<0.07)ok=false;}if(ok)r.push(p);}return r;}
+
+var trialIdx=0,trial=null,phase='idle',pt=0,bee={x:0,y:0,vx:0,vy:0},target=null,score=[],skill=0.35,handUntil=0,forced=-1;
+var hist=[]; // numeri visti, per la riga in alto
+function cards(){var cw=Math.min(W*0.22,H*0.32),ch=cw*1.25,gap=Math.min(W*0.14,cw*0.9),y=H*0.47-ch/2;return [{x:W/2-gap/2-cw,y:y,w:cw,h:ch},{x:W/2+gap/2,y:y,w:cw,h:ch}];}
+function newTrial(){
+ var all=LEARN.concat(TEST);var p=all[trialIdx%all.length];
+ var isTest=(trialIdx%all.length)>=LEARN.length;
+ trial={n:p,isTest:isTest,d:[dots(p[0],trialIdx*7+3),dots(p[1],trialIdx*13+5)],res:-1,flash:0};
+ if(trialIdx%all.length===0){skill=0.35;score=[];say('learn');}
+ if(trialIdx%all.length===3)say('learn2');
+ if(trialIdx%all.length===LEARN.length)say('test');
+ phase='show';pt=0;bee.x=W/2;bee.y=H*0.47;bee.vx=0;bee.vy=0;target=null;
+ trialIdx++;
+}
+function choose(){
+ var good=trial.n[0]<trial.n[1]?0:1,pick;
+ if(forced>=0){pick=forced;forced=-1;}
+ else if(trial.isTest)pick=good; // disegno: qui l'ape sceglie bene il vuoto
+ else pick=Math.random()<skill?good:1-good;
+ var k=cards()[pick];target={i:pick,x:k.x+k.w/2,y:k.y+k.h/2};phase='fly';pt=0;
+}
+c.addEventListener('pointerdown',function(e){
+ var k=cards();for(var i=0;i<2;i++){var q=k[i];if(e.clientX>q.x&&e.clientX<q.x+q.w&&e.clientY>q.y&&e.clientY<q.y+q.h){
+  if(Date.now()>handUntil)say('hand');handUntil=Date.now()+8000;
+  if(phase==='show'||phase==='fly'){forced=i;choose();}
+ }}
+});
+
+var last=performance.now(),T=0;
+function frame(now){
+ var dt=Math.min(0.05,(now-last)/1000);last=now;T+=dt;pt+=dt;
+ if(!trial)newTrial();
+ if(phase==='show'&&pt>1.0)choose();
+ if(phase==='fly'&&target){
+  var dx=target.x-bee.x,dy=target.y-bee.y,d=Math.sqrt(dx*dx+dy*dy);
+  var wob=Math.sin(T*7)*60;
+  bee.vx+=(dx*3-bee.vx*2.2)*dt*3+Math.cos(T*5)*wob*dt;bee.vy+=(dy*3-bee.vy*2.2)*dt*3+Math.sin(T*6)*wob*dt;
+  bee.x+=bee.vx*dt;bee.y+=bee.vy*dt;
+  if(d<18||pt>4){var good=trial.n[0]<trial.n[1]?0:1;trial.res=(target.i===good)?1:0;trial.flash=1;
+   if(!trial.isTest){skill=Math.min(0.95,skill+(trial.res?0.12:0.16));}
+   score.push(trial.res);hist.push(trial.n[target.i]);if(hist.length>12)hist.shift();
+   if(trial.isTest&&trial.n[target.i]===0)say((trialIdx%(LEARN.length+TEST.length))===0?'coda':'zero');
+   phase='land';pt=0;}
+ }
+ if(phase==='land'){bee.x+=Math.sin(T*9)*0.4;if(pt>(trial.isTest?3.4:1.2))newTrial();}
+ draw();
+ requestAnimationFrame(frame);
+}
+function card(k,n,ds,state,isTest){
+ x.save();
+ var glow=state==='good'?'rgba(255,196,90,':state==='bad'?'rgba(160,80,70,':null;
+ if(glow){x.shadowColor=glow+'0.9)';x.shadowBlur=40*trial.flash;}
+ x.fillStyle='#efe6d2';x.fillRect(k.x,k.y,k.w,k.h);
+ x.restore();
+ x.fillStyle='#14110c';
+ var r=k.w*0.07;
+ for(var i=0;i<ds.length;i++){x.beginPath();x.arc(k.x+ds[i][0]*k.w,k.y+ds[i][1]*k.h,r,0,6.283);x.fill();}
+}
+function drawBee(px,py){
+ x.save();x.translate(px,py);var a=Math.atan2(bee.vy,bee.vx);x.rotate(a);
+ var s=Math.max(9,Math.min(W,H)*0.016);
+ x.fillStyle='rgba(230,240,255,0.35)';var f=Math.sin(T*60)*0.5+0.5;
+ x.beginPath();x.ellipse(-s*0.2,-s*0.9,s*0.9,s*(0.35+0.25*f),-0.4,0,6.283);x.fill();
+ x.beginPath();x.ellipse(-s*0.2,s*0.9,s*0.9,s*(0.35+0.25*f),0.4,0,6.283);x.fill();
+ x.fillStyle='#f0a63a';x.beginPath();x.ellipse(0,0,s*1.3,s*0.7,0,0,6.283);x.fill();
+ x.fillStyle='#1b140c';for(var i=-1;i<=1;i++){x.fillRect(i*s*0.55-s*0.12,-s*0.66,s*0.24,s*1.32);}
+ x.beginPath();x.arc(s*1.3,0,s*0.45,0,6.283);x.fill();
+ x.restore();
+}
+function draw(){
+ x.fillStyle='#07060a';x.fillRect(0,0,W,H);
+ var k=cards();
+ for(var i=0;i<2;i++){
+  var st=null;if(phase==='land'&&target&&target.i===i)st=trial.res?'good':'bad';
+  card(k[i],trial.n[i],trial.d[i],st,trial.isTest);
+ }
+ if(trial.flash>0)trial.flash=Math.max(0,trial.flash-0.01);
+ // linea dei numeri: dove l'ape ha messo ciò che ha scelto
+ var ly=H*0.80,lx0=W*0.3,lx1=W*0.7;
+ x.strokeStyle='rgba(239,227,200,0.25)';x.lineWidth=1;x.beginPath();x.moveTo(lx0-20,ly);x.lineTo(lx1,ly);x.stroke();
+ for(var n=0;n<=4;n++){var px=lx0+(lx1-lx0)*n/4;x.fillStyle=n===0?'rgba(255,196,90,'+(trial.isTest?0.9:0.25)+')':'rgba(239,227,200,0.5)';x.font=Math.max(11,W*0.011)+'px Georgia';x.textAlign='center';x.fillText(n===0?(trial.isTest?'0':'?'):String(n),px,ly+18);x.beginPath();x.arc(px,ly,2,0,6.283);x.fill();}
+ for(var j=0;j<hist.length;j++){var v=hist[j],px2=lx0+(lx1-lx0)*v/4;x.fillStyle='rgba(240,166,58,'+(0.15+0.7*j/hist.length)+')';x.beginPath();x.arc(px2,ly-8-(j%4)*5,3,0,6.283);x.fill();}
+ var b=bee;drawBee(b.x,b.y);
+ var ok=0;for(var q=0;q<score.length;q++)ok+=score[q];
+ document.getElementById('n').textContent=score.length?('scelte giuste · right choices '+ok+'/'+score.length):'';
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

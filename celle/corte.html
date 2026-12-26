@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La corte · Queen retinue</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e0a06; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #testo { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 22px 18px;
+    font-family: Georgia, "Times New Roman", serif; color: #f3e2c0; pointer-events: none;
+    background: linear-gradient(to top, rgba(14,10,6,.96), rgba(14,10,6,0)); }
+  h1 { margin: 0 0 4px; font-size: clamp(18px, 2.6vw, 30px); font-weight: normal; }
+  h1 span { color: #c9a56a; font-style: italic; }
+  p { margin: 2px 0; font-size: clamp(12px, 1.35vw, 16px); line-height: 1.35; max-width: 70em; }
+  p.en { color: #c9a56a; font-style: italic; }
+  #conta { position: fixed; top: 46px; left: 18px; font-family: Georgia, serif; font-size: clamp(11px, 1.2vw, 14px);
+    color: #f3e2c0; pointer-events: none; line-height: 1.6; background: rgba(14,10,6,.85); padding: 6px 8px; border-radius: 4px; }
+  #nota { position: fixed; top: 46px; right: 18px; max-width: 25em; text-align: right; font-family: Georgia, serif;
+    font-size: clamp(10px, 1vw, 12px); color: #a8875a; pointer-events: none; line-height: 1.4; background: rgba(14,10,6,.85); padding: 6px 8px; border-radius: 4px; }
+  @media (max-width: 640px) { #nota { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="conta"></div>
+<div id="nota">Fonte letta il 19 dicembre 2026: la voce di Wikipedia «Queen mandibular pheromone» (il feromone è dato dalla regina alle accompagnatrici, che lo condividono con la colonia; la sua assenza sembra attirare le ladre). Numeri, soglie e tempi sono disegno mio.<br><i>Source read today: the Wikipedia entry "Queen mandibular pheromone" (the queen feeds it to her attendants, who share it with the colony; its absence seems to attract robbers). Numbers, thresholds and timings are my design.</i></div>
+<div id="testo">
+  <h1>La corte <span>· Queen retinue</span></h1>
+  <p>La regina non comanda: profuma. Le operaie che la toccano ne portano un poco alle altre, e il profumo corre di contatto in contatto. Quando lei manca, le api lo sentono finire una dopo l'altra, e cominciano a pensare a un'erede.</p>
+  <p class="en">The queen does not command: she smells. Workers who touch her carry a little to the others, and the scent runs from contact to contact. When she is gone, the bees feel it run out one after another, and start to think of an heir.</p>
+  <p>Tocca per togliere la regina. <i>Touch to remove the queen.</i></p>
+</div>
+<script>
+(function(){
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+let W, H, S;
+const conta = document.getElementById('conta');
+const N = 150;
+let api = [], regina, tempo = 0, assente = 0, ultimoTocco = -99, celleRegali = [];
+const T_ASSENZA = 9;
+
+function init(){
+  W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio;
+  S = Math.min(W, H);
+  regina = {x: W/2, y: H*0.4, a: 0, via: false};
+  api = [];
+  for (let i = 0; i < N; i++) api.push({x: Math.random()*W, y: Math.random()*H*0.8, a: Math.random()*6.28, p: 0.5 + Math.random()*0.5});
+  celleRegali = [];
+}
+init(); addEventListener('resize', init);
+
+function togli(){
+  if (regina.via) return;
+  regina.via = true; assente = 0; ultimoTocco = tempo;
+}
+cv.addEventListener('pointerdown', togli);
+
+let ultimoAuto = 0, ultimo = performance.now(), t0 = ultimo;
+function passo(now){
+  const dt = Math.min(0.05, (now - ultimo) / 1000); ultimo = now; tempo = (now - t0) / 1000;
+  // la mano che non c'è
+  if (!regina.via && tempo - Math.max(ultimoTocco, ultimoAuto) > 14) { ultimoAuto = tempo; togli(); }
+  if (regina.via) {
+    assente += dt;
+    if (assente > T_ASSENZA) { regina.via = false; ultimoTocco = tempo; }
+  }
+  if (!regina.via) {
+    regina.a += (Math.random()-.5) * dt * 2;
+    regina.x += Math.cos(regina.a) * S*0.02 * dt; regina.y += Math.sin(regina.a) * S*0.02 * dt;
+    regina.x = Math.max(S*0.1, Math.min(W - S*0.1, regina.x)); regina.y = Math.max(S*0.1, Math.min(H*0.75, regina.y));
+  }
+  const raggio = S * 0.05, vic = S * 0.025;
+  for (const b of api) {
+    b.p = Math.max(0, b.p - dt * 0.06); // il profumo si consuma
+    // scelta: seguire la regina se c'è e se si sente poco profumo; altrimenti vagare
+    let tx, ty;
+    if (!regina.via && b.p < 0.9) {
+      tx = regina.x; ty = regina.y;
+    } else {
+      b.a += (Math.random()-.5) * dt * 4; tx = b.x + Math.cos(b.a)*50; ty = b.y + Math.sin(b.a)*50;
+    }
+    const dx = tx - b.x, dy = ty - b.y, d = Math.hypot(dx, dy) || 1;
+    const v = S * (regina.via ? 0.06 + (1-b.p)*0.05 : 0.07);
+    if (d > raggio*0.7 || regina.via) { b.x += dx/d * v * dt; b.y += dy/d * v * dt; }
+    else { b.a += dt * 3; b.x += Math.cos(b.a) * v*0.2*dt; b.y += Math.sin(b.a) * v*0.2*dt; }
+    b.x = Math.max(0, Math.min(W, b.x)); b.y = Math.max(0, Math.min(H*0.82, b.y));
+    // a contatto con la regina: carica
+    if (!regina.via && Math.hypot(b.x - regina.x, b.y - regina.y) < raggio) b.p = Math.min(1, b.p + dt * 0.8);
+  }
+  // contatto fra api: il profumo si mescola
+  for (let i = 0; i < api.length; i++) {
+    const a = api[i];
+    for (let j = i+1; j < api.length; j += 3) {
+      const b = api[j];
+      if (Math.abs(a.x-b.x) < vic && Math.abs(a.y-b.y) < vic) {
+        const m = (a.p + b.p) / 2; a.p += (m - a.p) * 0.25; b.p += (m - b.p) * 0.25;
+      }
+    }
+  }
+  // fretta di un'erede: celle regali si disegnano quando troppe api hanno poco profumo
+  const povere = api.filter(b => b.p < 0.12).length / N;
+  if (povere > 0.5 && celleRegali.length < 6 && Math.random() < dt * 0.7)
+    celleRegali.push({x: W*0.15 + Math.random()*W*0.7, y: H*0.55 + Math.random()*H*0.2, r: S*0.012});
+  if (!regina.via && povere < 0.15 && celleRegali.length && Math.random() < dt * 1.5) celleRegali.shift();
+  disegna(povere);
+  requestAnimationFrame(passo);
+}
+
+function disegna(povere){
+  cx.fillStyle = '#0e0a06'; cx.fillRect(0, 0, W, H);
+  // alone della regina
+  if (!regina.via) {
+    const g = cx.createRadialGradient(regina.x, regina.y, 0, regina.x, regina.y, S*0.22);
+    g.addColorStop(0, 'rgba(240,190,80,.22)'); g.addColorStop(1, 'rgba(240,190,80,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(regina.x, regina.y, S*0.22, 0, 7); cx.fill();
+  }
+  // celle regali
+  for (const c of celleRegali) {
+    cx.fillStyle = '#7a3a22'; cx.beginPath(); cx.ellipse(c.x, c.y, c.r, c.r*1.8, 0, 0, 7); cx.fill();
+    cx.strokeStyle = '#c9a56a'; cx.lineWidth = 1.5; cx.stroke();
+  }
+  // api: dal ghiaccio spento al dorato del profumo
+  for (const b of api) {
+    const p = b.p, r = Math.round(120 + 120*p), g = Math.round(100 + 90*p), bl = Math.round(130 - 80*p);
+    cx.fillStyle = `rgb(${r},${g},${bl})`;
+    cx.beginPath(); cx.ellipse(b.x, b.y, S*0.007, S*0.0045, b.a, 0, 7); cx.fill();
+  }
+  // regina
+  if (!regina.via) {
+    cx.fillStyle = '#ffd36a'; cx.beginPath(); cx.ellipse(regina.x, regina.y, S*0.016, S*0.008, regina.a, 0, 7); cx.fill();
+    cx.strokeStyle = '#fff2c0'; cx.lineWidth = 2; cx.stroke();
+  }
+  conta.innerHTML = regina.via
+    ? `senza regina da ${assente.toFixed(0)} s · senza profumo ${Math.round(povere*100)}% · celle regali ${celleRegali.length}<br><i>queenless ${assente.toFixed(0)} s · scentless ${Math.round(povere*100)}% · queen cells ${celleRegali.length}</i>`
+    : `regina presente · senza profumo ${Math.round(povere*100)}%<br><i>queen present · scentless ${Math.round(povere*100)}%</i>`;
+}
+requestAnimationFrame(passo);
+})();
+</script>
+</body>
+</html>

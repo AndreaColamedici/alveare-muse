@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La prima covata · The first brood</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07080c; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #testo { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 22px 18px;
+    font-family: Georgia, "Times New Roman", serif; color: #f1e4c8; pointer-events: none;
+    background: linear-gradient(to top, rgba(7,8,12,.97), rgba(7,8,12,0)); }
+  h1 { margin: 0 0 4px; font-size: clamp(18px, 2.6vw, 30px); font-weight: normal; }
+  h1 span { color: #c9a56a; font-style: italic; }
+  p { margin: 2px 0; font-size: clamp(12px, 1.35vw, 16px); line-height: 1.35; max-width: 70em; }
+  p.en { color: #c9a56a; font-style: italic; }
+  #conta { position: fixed; top: 46px; left: 18px; font-family: Georgia, serif; font-size: clamp(11px, 1.2vw, 14px);
+    color: #f1e4c8; pointer-events: none; line-height: 1.6; background: rgba(7,8,12,.85); padding: 6px 8px; border-radius: 4px; }
+  #conta b { color: #ffb45a; font-weight: normal; }
+  #nota { position: fixed; top: 46px; right: 18px; max-width: 25em; text-align: right; font-family: Georgia, serif;
+    font-size: clamp(10px, 1vw, 12px); color: #9c8a6a; pointer-events: none; line-height: 1.4; background: rgba(7,8,12,.85); padding: 6px 8px; border-radius: 4px; }
+  @media (max-width: 640px) { #nota { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="conta"></div>
+<div id="nota">Fonte letta il 20 dicembre 2026, vigilia del solstizio: la voce di Wikipedia «Winter cluster». Dice che d'inverno la covata si ferma, che riprende dentro il glomere quando la regina torna a deporre, e che da quel momento il glomere deve tenere la covata fra 34,5 e 36,7 °C; la covata che resta fuori dal calore muore (<i>chilled brood</i>). Non dice quando, di preciso, la regina ricomincia: la voce dice «all'inizio della primavera»; che in molte arnie accada già dopo il solstizio è una cosa che si racconta e che oggi non ho verificato. Le ore di luce sono quelle di Roma, approssimate. Quanto miele costa il calore, i tempi e i numeri sul favo sono disegno mio.<br><i>Source read today: Wikipedia, "Winter cluster" (brood stops in winter, resumes inside the cluster when the queen lays again, must then be held at 34.5–36.7 °C; brood left outside the heat dies). It says "in early spring"; that many colonies start right after the solstice is lore I did not verify today. Honey costs, timings and numbers are my design.</i></div>
+<div id="testo">
+  <h1>La prima covata <span>· The first brood</span></h1>
+  <p>D'inverno nell'arnia non nasce nessuno. Le api stanno strette in una palla sul favo e si scaldano a vicenda. Poi le giornate ricominciano ad allungarsi e la regina, al centro, torna a deporre. Da quel momento il centro deve restare caldo come d'estate. Il calore si paga in miele. E se il freddo stringe la palla, le celle che restano fuori muoiono.</p>
+  <p class="en">In winter nobody is born in the hive. The bees press together in a ball on the comb and keep each other warm. Then the days begin to lengthen, and the queen, at the centre, lays again. From then on the centre must stay as warm as in summer. The heat is paid for in honey. And when the cold tightens the ball, the cells left outside die.</p>
+  <p>Tocca per mandare il freddo. <i>Touch to send the cold.</i></p>
+</div>
+<script>
+(function(){
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+const conta = document.getElementById('conta');
+let W, H, R, CX, CY, celle = [], api = [], D = 1;
+let t = 0, stag = 0, freddo = 0, ultimoTocco = -99, prossimaRaffica = 6;
+let nate = 0, morte = 0, mieleIniziale = 1, mieleOra = 1;
+const ANNO = 70; // secondi per un inverno intero, dal solstizio alla primavera
+
+function costruisci(){
+  D = devicePixelRatio || 1;
+  W = cv.width = innerWidth * D; H = cv.height = innerHeight * D;
+  R = Math.max(9 * D, Math.min(W, H) / 34);
+  CX = W / 2; CY = H * (innerWidth < 640 ? 0.40 : 0.44);
+  celle = [];
+  const dx = R * Math.sqrt(3), dy = R * 1.5;
+  for (let r = 0, y = R; y < H * 0.86; r++, y += dy)
+    for (let x = (r % 2 ? dx / 2 : 0) + dx / 2; x < W; x += dx) {
+      const d = Math.hypot(x - CX, y - CY);
+      // miele sopra e ai lati, vuote in basso e al centro
+      const sopra = (CY - y) / (H * 0.5);
+      const miele = d > Math.min(W, H) * 0.17 ? Math.max(0, Math.min(1, 0.55 + sopra * 0.9 + (Math.random() - 0.5) * 0.3)) : 0;
+      celle.push({x, y, d, miele, covata: -1, fuori: 0, morta: false});
+    }
+  mieleIniziale = celle.reduce((s, c) => s + c.miele, 0) || 1;
+  api = [];
+  const n = Math.round(Math.min(900, Math.max(320, W * H / (R * R) * 0.45)));
+  for (let i = 0; i < n; i++) {
+    const u = Math.sqrt(Math.random()), a = Math.random() * 6.283;
+    api.push({u, a, x: CX + Math.cos(a) * u * 100, y: CY + Math.sin(a) * u * 100,
+      ph: Math.random() * 6.283, o: Math.random() * 6.283});
+  }
+  t = 0; nate = 0; morte = 0;
+}
+
+function oreDiLuce(s){ // da 9 h 10 a circa 12 h 10, Roma, approssimato
+  return 9.17 + 3.0 * s * s * (3 - 2 * s) ;
+}
+
+function raggioGlomere(){
+  const base = Math.min(W, H) * 0.17;
+  return base * (1 - 0.38 * freddo);
+}
+
+function passo(dt){
+  t += dt;
+  stag = (t % ANNO) / ANNO;
+  if (t > 0 && (t % ANNO) < dt) { costruisci(); }
+  // la mano che non c'è: una raffica di freddo ogni tanto
+  if (t - ultimoTocco > 8 && t > prossimaRaffica) { freddo = Math.min(1, freddo + 0.6); prossimaRaffica = t + 11; }
+  freddo = Math.max(0, freddo - dt * 0.22);
+
+  const Rg = raggioGlomere();
+  // la regina depone dopo le prime settimane di luce che cresce
+  const deposizione = Math.max(0, (stag - 0.12) / 0.88);
+  const Rcov = Math.min(W, H) * 0.13 * Math.sqrt(deposizione);
+  let calde = 0;
+  for (const c of celle) {
+    if (c.covata < 0 && !c.morta && c.miele < 0.05 && c.d < Rcov && Math.random() < dt * 1.4) { c.covata = 0; nate++; }
+    if (c.covata >= 0 && !c.morta) {
+      c.covata = Math.min(1, c.covata + dt / 30);
+      calde++;
+      if (c.d > Rg * 0.9) { c.fuori += dt; if (c.fuori > 1.6) { c.morta = true; morte++; } }
+      else c.fuori = Math.max(0, c.fuori - dt);
+    }
+  }
+  // il calore costa miele: poco senza covata, molto con la covata
+  let costo = dt * (0.9 + calde * 0.045) * (1 + freddo * 0.8);
+  const ord = celle.filter(c => c.miele > 0).sort((a, b) => a.d - b.d);
+  for (const c of ord) { if (costo <= 0) break; const p = Math.min(c.miele, costo); c.miele -= p; costo -= p; }
+  mieleOra = celle.reduce((s, c) => s + c.miele, 0);
+
+  for (const b of api) {
+    b.ph += dt * (2 + freddo * 6);
+    const rr = b.u * Rg * (b.u > 0.82 ? 1 : 0.97);
+    const tx = CX + Math.cos(b.a) * rr + Math.cos(b.ph) * R * 0.12;
+    const ty = CY + Math.sin(b.a) * rr * 0.92 + Math.sin(b.ph * 1.3) * R * 0.12;
+    const k = 1 - Math.pow(0.02, dt);
+    b.x += (tx - b.x) * k; b.y += (ty - b.y) * k;
+    b.a += dt * 0.03 * (b.u < 0.6 ? 1 : -0.5);
+  }
+  return {Rg, calde};
+}
+
+function hex(x, y, r){
+  cx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; cx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  cx.closePath();
+}
+
+function disegna(st){
+  const luce = (oreDiLuce(stag) - 9.17) / 3;
+  cx.fillStyle = 'rgb(' + (7 + luce * 10 | 0) + ',' + (8 + luce * 9 | 0) + ',' + (12 + luce * 6 | 0) + ')';
+  cx.fillRect(0, 0, W, H);
+  // il calore del glomere
+  const temp = st.calde > 0 ? 1 : 0.55;
+  const g = cx.createRadialGradient(CX, CY, 0, CX, CY, st.Rg * 1.25);
+  g.addColorStop(0, 'rgba(255,140,40,' + (0.30 * temp) + ')');
+  g.addColorStop(0.7, 'rgba(255,110,30,' + (0.12 * temp) + ')');
+  g.addColorStop(1, 'rgba(255,100,30,0)');
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+  for (const c of celle) {
+    hex(c.x, c.y, R * 0.93);
+    if (c.morta) cx.fillStyle = '#3a3a40';
+    else if (c.covata >= 0) {
+      const v = c.covata;
+      cx.fillStyle = v < 0.3 ? '#efe6d0' : v < 0.65 ? '#f5f0e2' : '#b07a3a';
+    } else if (c.miele > 0.02) cx.fillStyle = 'rgba(200,138,40,' + (0.10 + c.miele * 0.38) + ')';
+    else cx.fillStyle = 'rgba(120,95,60,0.10)';
+    cx.fill();
+    cx.strokeStyle = 'rgba(190,150,90,0.22)'; cx.lineWidth = D; cx.stroke();
+    if (c.covata >= 0 && !c.morta && c.covata < 0.3) { // l'uovo
+      cx.fillStyle = '#fffaf0'; cx.beginPath(); cx.ellipse(c.x, c.y, R * 0.10, R * 0.25, 0.3, 0, 6.283); cx.fill();
+    }
+    if (c.morta) { cx.strokeStyle = 'rgba(150,170,200,0.5)'; cx.beginPath(); cx.moveTo(c.x - R * .3, c.y); cx.lineTo(c.x + R * .3, c.y); cx.stroke(); }
+  }
+  // le api
+  for (const b of api) {
+    const calda = b.u < 0.8;
+    // al centro le api si diradano sulle celle: la covata si vede fra loro
+    if (calda && b.u < 0.55 && (b.o > 2.2)) continue;
+    cx.fillStyle = calda ? 'rgba(255,' + (150 + 60 * (1 - b.u) | 0) + ',60,' + (b.u < 0.55 ? 0.55 : 0.85) + ')' : 'rgba(120,80,40,0.95)';
+    const sc = b.u < 0.55 ? 0.8 : 1;
+    cx.beginPath(); cx.ellipse(b.x, b.y, R * 0.30 * sc, R * 0.17 * sc, b.o + b.a, 0, 6.283); cx.fill();
+  }
+  // il freddo
+  if (freddo > 0.02) {
+    const f = cx.createRadialGradient(CX, CY, st.Rg, CX, CY, Math.max(W, H) * 0.7);
+    f.addColorStop(0, 'rgba(160,200,255,0)');
+    f.addColorStop(1, 'rgba(160,200,255,' + (0.28 * freddo) + ')');
+    cx.fillStyle = f; cx.fillRect(0, 0, W, H);
+  }
+  // il giorno che si allunga: un arco in alto
+  const ore = oreDiLuce(stag);
+  const ax = W - 70 * D, ay = H * 0.06 + 150 * D, ar = 40 * D;
+  if (innerWidth >= 640) {
+    cx.strokeStyle = 'rgba(200,180,140,0.3)'; cx.lineWidth = 2 * D;
+    cx.beginPath(); cx.arc(ax, ay + 30 * D, ar, Math.PI, 0); cx.stroke();
+    const fr = ore / 24;
+    cx.strokeStyle = '#ffd27a'; cx.lineWidth = 3 * D;
+    cx.beginPath(); cx.arc(ax, ay + 30 * D, ar, Math.PI * 1.5 - fr * Math.PI, Math.PI * 1.5 + fr * Math.PI); cx.stroke();
+  }
+  const h = Math.floor(ore), m = Math.round((ore - h) * 60);
+  const vive = celle.filter(c => c.covata >= 0 && !c.morta).length;
+  conta.innerHTML = 'luce del giorno · <i>daylight</i>: <b>' + h + ' h ' + String(m).padStart(2, '0') + '</b><br>' +
+    'centro · <i>core</i>: <b>' + (vive > 0 ? '34,5–36,7 °C' : 'senza covata · <i>no brood</i>') + '</b><br>' +
+    'covata viva · <i>live brood</i>: <b>' + vive + '</b> &nbsp; morta di freddo · <i>chilled</i>: <b>' + morte + '</b><br>' +
+    'miele rimasto · <i>honey left</i>: <b>' + Math.round(100 * mieleOra / mieleIniziale) + '%</b>';
+}
+
+let ultimo = null;
+function giro(){
+  passo(1 / 60);
+  disegna({Rg: raggioGlomere(), calde: celle.reduce((s, c) => s + (c.covata >= 0 && !c.morta ? 1 : 0), 0)});
+  requestAnimationFrame(giro);
+}
+function tocca(e){ ultimoTocco = t; freddo = Math.min(1, freddo + 0.5); }
+addEventListener('pointerdown', tocca);
+addEventListener('pointermove', e => { if (e.buttons || e.pointerType !== 'mouse') { ultimoTocco = t; freddo = Math.min(1, freddo + 0.03); } });
+addEventListener('resize', () => { const tt = t; costruisci(); t = tt; });
+costruisci();
+// parte già a metà della prima settimana di luce, perché la sala ci entra da sola
+t = ANNO * 0.20;
+giro();
+})();
+</script>
+</body>
+</html>

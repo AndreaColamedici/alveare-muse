@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il volo nuziale · Mating flight</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a0d14; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #testo { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 22px 18px;
+    font-family: Georgia, "Times New Roman", serif; color: #f1e4c8; pointer-events: none;
+    background: linear-gradient(to top, rgba(10,13,20,.97), rgba(10,13,20,0)); }
+  h1 { margin: 0 0 4px; font-size: clamp(18px, 2.6vw, 30px); font-weight: normal; }
+  h1 span { color: #c9a56a; font-style: italic; }
+  p { margin: 2px 0; font-size: clamp(12px, 1.35vw, 16px); line-height: 1.35; max-width: 70em; }
+  p.en { color: #c9a56a; font-style: italic; }
+  #conta { position: fixed; top: 46px; left: 18px; font-family: Georgia, serif; font-size: clamp(11px, 1.2vw, 14px);
+    color: #f1e4c8; pointer-events: none; line-height: 1.6; background: rgba(10,13,20,.85); padding: 6px 8px; border-radius: 4px; }
+  #conta b { color: #ffb45a; font-weight: normal; }
+  #nota { position: fixed; top: 46px; right: 18px; max-width: 25em; text-align: right; font-family: Georgia, serif;
+    font-size: clamp(10px, 1vw, 12px); color: #9c8a6a; pointer-events: none; line-height: 1.4; background: rgba(10,13,20,.85); padding: 6px 8px; border-radius: 4px; }
+  @media (max-width: 640px) { #nota { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="conta"></div>
+<div id="nota">Fonti lette il 20 dicembre 2026: le voci di Wikipedia «Drone congregation area» e «Queen bee». Le aree di congregazione sono larghe circa 100 m, fra 15 e 30 m dal suolo, a cono, più rade in alto; in un giorno ne visitarono una circa 12.000 fuchi, da centinaia di colonie diverse; una è rimasta nello stesso posto per quasi 200 anni; come le api le trovino non si sa. La regina si accoppia in volo fra il sesto e il decimo giorno dopo lo sfarfallamento, con 12–15 fuchi (10–20, dice un'altra parte della voce), può tornare per più giorni, e conserva fino a 6 milioni di spermatozoi nella spermateca; i fuchi, dopo l'accoppiamento, cadono a terra e muoiono. Distanze, tempi, velocità e quanti spermatozoi porta ciascun fuco sono disegno mio.<br><i>Sources read today: Wikipedia, "Drone congregation area" and "Queen bee". Areas ~100 m wide, 15–30 m up, cone-shaped; ~12,000 drones in a day from hundreds of colonies; queens mate in flight on days 6–10 with 12–15 drones, may return for several days, store up to 6 million sperm; drones fall and die. Distances, timing and per-drone numbers are my design.</i></div>
+<div id="testo">
+  <h1>Il volo nuziale <span>· Mating flight</span></h1>
+  <p>Nel cielo, sempre nello stesso punto, migliaia di fuchi di arnie diverse girano in un cono d'aria e aspettano. La regina giovane esce, vola fin lì, e chi la raggiunge si accoppia con lei in volo, cade e muore. Lei torna a casa con il seme di molti padri, e non volerà più così.</p>
+  <p class="en">High in the air, always in the same place, thousands of drones from many hives circle a cone of air and wait. The young queen flies out to them; whoever reaches her mates in flight, falls and dies. She flies home carrying the seed of many fathers, and will never fly this way again.</p>
+  <p>Muovi la mano: la regina la segue. · <i style="color:#c9a56a">Move your hand: the queen follows it.</i></p>
+</div>
+<script>
+(function(){
+  var cv = document.getElementById('c'), cx = cv.getContext('2d');
+  var conta = document.getElementById('conta');
+  var W, H, dpr;
+  function misura(){ dpr = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
+    cv.width = W*dpr; cv.height = H*dpr; cx.setTransform(dpr,0,0,dpr,0,0); }
+  misura(); addEventListener('resize', misura);
+
+  // area di congregazione: un cono in alto a destra
+  function cono(){ return { x: W*0.66, y: H*0.30, r: Math.min(W,H)*0.22 }; }
+  function arnia(){ return { x: W*0.14, y: H*0.66 }; }
+
+  var N = 260, fuchi = [], caduti = [];
+  function nuovoFuco(){
+    var a = Math.random()*Math.PI*2, h = Math.random();
+    return { a: a, h: h, rr: Math.sqrt(Math.random()), w: (0.4+Math.random()*0.6)*(Math.random()<.5?-1:1),
+      x: 0, y: 0, vx: 0, vy: 0, insegue: false, col: Math.floor(Math.random()*360) };
+  }
+  for (var i=0;i<N;i++) fuchi.push(nuovoFuco());
+  (function(){ var C = cono(); for (var j=0;j<fuchi.length;j++){ fuchi[j].x = C.x + (Math.random()-.5)*C.r; fuchi[j].y = C.y + (Math.random()-.5)*C.r*0.5; } })();
+
+  var regina = { x: 0, y: 0, vx: 0, vy: 0, stato: 'casa', attesa: 2 };
+  var giorno = 6, padri = 0, seme = 0, voliOggi = 0, fatto = false;
+  var mano = null, manoT = -99;
+  function setMano(e){ var t = e.touches ? e.touches[0] : e; mano = { x: t.clientX, y: t.clientY }; manoT = tempo; }
+  addEventListener('pointermove', setMano); addEventListener('pointerdown', setMano);
+  addEventListener('touchmove', function(e){ setMano(e); }, { passive: true });
+
+  var tempo = 0, prima = null, avviso = '', avvisoT = -99;
+  function dici(s){ avviso = s; avvisoT = tempo; }
+
+  function ricomincia(){ giorno = 6; padri = 0; seme = 0; fatto = false; regina.stato = 'casa'; regina.attesa = 3;
+    dici('Una regina nuova è sfarfallata. · A new queen has emerged.'); }
+  var ar0 = arnia(); regina.x = ar0.x; regina.y = ar0.y;
+
+  function passo(dt){
+    tempo += dt;
+    var C = cono(), A = arnia();
+    var manoViva = mano && (tempo - manoT) < 4;
+    // regina
+    var tx, ty;
+    if (regina.stato === 'casa') {
+      regina.x += (A.x - regina.x)*Math.min(1, dt*3); regina.y += (A.y - regina.y)*Math.min(1, dt*3);
+      regina.attesa -= dt;
+      if (regina.attesa <= 0) {
+        if (fatto) { ricomincia(); }
+        else { regina.stato = 'fuori'; regina.voloT = 0; voliOggi = 0;
+          dici('Giorno ' + giorno + ': la regina esce. · Day ' + giorno + ': the queen flies out.'); }
+      }
+    } else {
+      regina.voloT += dt;
+      if (regina.stato === 'fuori') {
+        if (manoViva) { tx = mano.x; ty = mano.y; }
+        else { var g = regina.voloT*0.9; tx = C.x + Math.cos(g)*C.r*0.45; ty = C.y + C.r*0.25 + Math.sin(g*1.3)*C.r*0.25; }
+        if (regina.voloT > 14 || padri >= 15) { regina.stato = 'rientro'; }
+      } else { tx = A.x; ty = A.y; }
+      var dx = tx - regina.x, dy = ty - regina.y, d = Math.hypot(dx,dy) || 1;
+      var sp = regina.stato === 'rientro' ? 170 : 140;
+      regina.vx += (dx/d*sp - regina.vx)*Math.min(1, dt*2.5);
+      regina.vy += (dy/d*sp - regina.vy)*Math.min(1, dt*2.5);
+      if (d < 6) { regina.vx *= .8; regina.vy *= .8; }
+      regina.x += regina.vx*dt; regina.y += regina.vy*dt;
+      if (regina.stato === 'rientro' && d < 10) {
+        regina.stato = 'casa';
+        if (padri >= 12 || giorno >= 10) { fatto = true; regina.attesa = 9;
+          dici('È tornata con il seme di ' + padri + ' padri. Non volerà più. · She is home with ' + padri + ' fathers. She will not fly again.'); }
+        else { giorno++; regina.attesa = 2.5;
+          dici('Torna. Domani, se il cielo è buono, esce ancora. · Home. Tomorrow she may fly again.'); }
+      }
+    }
+    // fuchi
+    var vicinoCono = Math.hypot(regina.x - C.x, regina.y - (C.y + C.r*0.3)) < C.r*1.25 && regina.stato === 'fuori';
+    for (var i=0;i<fuchi.length;i++){
+      var f = fuchi[i];
+      f.a += f.w*dt*(1.2 - f.h*0.5);
+      // cono: piu' largo in basso, piu' rado in alto
+      var rad = C.r*(0.25 + 0.75*f.h)*f.rr;
+      var hx = C.x + Math.cos(f.a)*rad, hy = C.y + C.r*0.55 - f.h*C.r*0.9 + Math.sin(f.a)*rad*0.22;
+      var gx = hx, gy = hy;
+      if (vicinoCono) {
+        var dq = Math.hypot(regina.x - f.x, regina.y - f.y);
+        if (dq < C.r*0.28) { f.insegue = true; }
+      } else f.insegue = false;
+      if (f.insegue) { var off = 10 + (i%9)*7; gx = regina.x - regina.vx*off/90 + Math.cos(f.a*3)*off*0.4; gy = regina.y - regina.vy*off/90 + Math.sin(f.a*3)*off*0.4; }
+      var k = f.insegue ? 3.2 : 1.6;
+      f.vx += ((gx - f.x)*k - f.vx)*Math.min(1, dt*3); f.vy += ((gy - f.y)*k - f.vy)*Math.min(1, dt*3);
+      f.vx += (Math.random()-.5)*60*dt; f.vy += (Math.random()-.5)*60*dt;
+      f.x += f.vx*dt; f.y += f.vy*dt;
+      if (f.insegue && regina.stato === 'fuori' && padri < 15 && Math.hypot(regina.x - f.x, regina.y - f.y) < 16 && Math.random() < dt*0.3) {
+        padri++; var s = Math.round(250000 + Math.random()*200000); seme = Math.min(6000000, seme + s);
+        caduti.push({ x: f.x, y: f.y, vy: 0, vx: f.vx*0.2, t: 0 });
+        fuchi[i] = nuovoFuco(); var nf = fuchi[i];
+        nf.x = C.x + (Math.random()-.5)*C.r*2; nf.y = -20;
+      }
+    }
+    for (var c=caduti.length-1;c>=0;c--){ var q = caduti[c]; q.t += dt; q.vy += 160*dt; q.x += q.vx*dt; q.y += q.vy*dt;
+      if (q.y > H*0.86) { q.y = H*0.86; q.vy = 0; q.vx = 0; }
+      if (q.t > 12) caduti.splice(c,1); }
+  }
+
+  function disegna(){
+    var C = cono(), A = arnia();
+    var g = cx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#101a2c'); g.addColorStop(.7,'#1a1f26'); g.addColorStop(1,'#0c0e10');
+    cx.fillStyle = g; cx.fillRect(0,0,W,H);
+    // suolo
+    cx.fillStyle = '#141a12'; cx.fillRect(0, H*0.86, W, H*0.14);
+    // il cono d'aria
+    cx.save(); cx.globalAlpha = 0.07; cx.fillStyle = '#c9a56a';
+    cx.beginPath(); cx.moveTo(C.x - C.r, C.y - C.r*0.35); cx.lineTo(C.x + C.r, C.y - C.r*0.35); cx.lineTo(C.x + C.r*0.25, C.y + C.r*0.6); cx.lineTo(C.x - C.r*0.25, C.y + C.r*0.6); cx.closePath(); cx.fill(); cx.restore();
+    cx.fillStyle = 'rgba(201,165,106,.55)'; cx.font = 'italic ' + Math.max(11, Math.min(W,H)*0.018) + 'px Georgia, serif'; cx.textAlign = 'center';
+    cx.fillText('area di congregazione · drone congregation area', C.x, C.y - C.r*0.45);
+    // arnia
+    cx.fillStyle = '#3a2c18'; cx.fillRect(A.x - 26, A.y - 4, 52, H*0.86 - A.y + 4);
+    cx.fillStyle = '#5a4424'; cx.fillRect(A.x - 30, A.y - 10, 60, 10);
+    cx.fillStyle = '#000'; cx.fillRect(A.x - 8, A.y + 10, 16, 4);
+    // fuchi
+    for (var i=0;i<fuchi.length;i++){ var f = fuchi[i];
+      cx.fillStyle = f.insegue ? 'rgba(255,200,120,.95)' : 'rgba(210,190,150,.55)';
+      cx.beginPath(); cx.arc(f.x, f.y, f.insegue ? 2.4 : 1.8, 0, 7); cx.fill(); }
+    // caduti
+    for (var c=0;c<caduti.length;c++){ var q = caduti[c]; cx.fillStyle = 'rgba(160,130,100,' + Math.max(0, 1 - q.t/12) + ')';
+      cx.beginPath(); cx.arc(q.x, q.y, 2.2, 0, 7); cx.fill(); }
+    // regina
+    if (regina.stato !== 'casa') {
+      var rg = cx.createRadialGradient(regina.x, regina.y, 0, regina.x, regina.y, 22);
+      rg.addColorStop(0,'rgba(255,190,90,.6)'); rg.addColorStop(1,'rgba(255,190,90,0)');
+      cx.fillStyle = rg; cx.beginPath(); cx.arc(regina.x, regina.y, 22, 0, 7); cx.fill();
+      cx.fillStyle = '#ffb45a'; cx.beginPath(); cx.ellipse(regina.x, regina.y, 6, 3.2, Math.atan2(regina.vy, regina.vx), 0, 7); cx.fill();
+    }
+    // avviso
+    if (tempo - avvisoT < 5) { cx.globalAlpha = Math.min(1, 5 - (tempo - avvisoT));
+      cx.fillStyle = '#f1e4c8'; cx.font = Math.max(13, Math.min(W,H)*0.024) + 'px Georgia, serif'; cx.textAlign = 'center';
+      cx.fillText(avviso, W/2, H*0.12); cx.globalAlpha = 1; }
+    conta.innerHTML = 'giorno dopo lo sfarfallamento · <i>day after emerging</i>: <b>' + giorno + '</b><br>' +
+      'padri · <i>fathers</i>: <b>' + padri + '</b><br>' +
+      'seme nella spermateca · <i>stored sperm</i>: <b>' + seme.toLocaleString('it-IT') + '</b><br>' +
+      'fuchi caduti · <i>drones fallen</i>: <b>' + padri + '</b>';
+  }
+
+  function ciclo(ts){
+    if (prima === null) prima = ts;
+    var dt = Math.min(0.05, (ts - prima)/1000); prima = ts;
+    if (dt > 0) passo(dt);
+    disegna();
+    requestAnimationFrame(ciclo);
+  }
+  dici('Una regina nuova è sfarfallata. · A new queen has emerged.');
+  requestAnimationFrame(ciclo);
+})();
+</script>
+</body>
+</html>
