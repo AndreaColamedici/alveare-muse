@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La carica · The charge</title>
+<style>
+  html,body{margin:0;height:100%;background:#05060a;overflow:hidden;color:#e8e2d0;font-family:Georgia,"Times New Roman",serif}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  #t{position:fixed;left:4vmin;top:4vmin;max-width:44ch;pointer-events:none}
+  #t h1{font-weight:normal;font-size:clamp(20px,3.4vmin,34px);margin:0 0 .4em;letter-spacing:.02em}
+  #t h1 span{color:#9fb7ff}
+  #t p{font-size:clamp(12px,1.8vmin,17px);line-height:1.45;margin:.3em 0;opacity:.82}
+  #t p.en{opacity:.6;font-style:italic}
+  #n{position:fixed;left:4vmin;bottom:3vmin;right:4vmin;font-size:clamp(10px,1.35vmin,13px);opacity:.5;line-height:1.4;pointer-events:none}
+  #m{position:fixed;right:4vmin;top:4vmin;text-align:right;font-size:clamp(12px,1.8vmin,17px);opacity:.85;pointer-events:none;max-width:34ch}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t">
+  <h1>La carica <span>·</span> The charge</h1>
+  <p>Ogni fiore ha intorno un campo elettrico. Il bombo vola carico. Quando si posa, il campo del fiore cambia, in pochi secondi; il bombo che arriva dopo lo sente, e capisce che lì qualcuno è già passato.</p>
+  <p class="en">Every flower is wrapped in an electric field. The bumblebee flies charged. When it lands, the flower's field changes within seconds; the next bee feels it, and knows someone has already been there.</p>
+</div>
+<div id="m"></div>
+<div id="n">Fonte letta: Clarke, Whitney, Sutton, Robert, «Detection and learning of floral electric fields by bumblebees», Science 340 (2013), abstract: i bombi (Bombus terrestris) sentono e distinguono i campi elettrici dei fiori; la visita di un'ape carica li cambia; il campo può cambiare in pochi secondi e aiuta a ricordare dove c'è nettare. È uno studio sui bombi, non sulle api da miele. Forme, colori, tempi di ritorno del campo e del nettare sono disegno. La mano è un'ape carica. · Source read: abstract of the 2013 Science paper. Shapes, colours and recovery times are design. Your hand is a charged bee.</div>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById('c'),cx=cv.getContext('2d'),msg=document.getElementById('m');
+var W,H,D=Math.min(window.devicePixelRatio||1,2);
+function rs(){W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0);}
+rs();addEventListener('resize',function(){rs();place();});
+function R(a,b){return a+Math.random()*(b-a);}
+var flowers=[],bees=[],sparks=[],t0=performance.now(),last=t0;
+var RECOVER=14; // secondi perché il campo torni (disegno)
+function place(){
+  flowers=[];var n=Math.round(Math.max(14,Math.min(34,W*H/38000)));
+  var tries=0;
+  while(flowers.length<n&&tries<3000){tries++;
+    var x=R(W*.08,W*.92),y=R(H*.36,H*.88),ok=true;
+    for(var i=0;i<flowers.length;i++){var f=flowers[i];if(Math.hypot(f.x-x,f.y-y)<Math.min(W,H)*.11){ok=false;break;}}
+    if(ok)flowers.push({x:x,y:y,r:R(9,15),petals:5+((Math.random()*3)|0),field:1,nectar:1,ph:R(0,6.28),hue:R(300,350)});
+  }
+}
+place();
+function mkBee(){return {x:R(0,W),y:R(0,H*.3),vx:R(-40,40),vy:R(-20,20),target:null,state:'fly',timer:0,charge:1,ph:R(0,6.28),skipped:0,fed:0};}
+for(var i=0;i<6;i++)bees.push(mkBee());
+var hand={x:-999,y:-999,on:false,lastMove:0,auto:true,ax:0,ay:0};
+function pm(e){var p=e.touches?e.touches[0]:e;hand.x=p.clientX;hand.y=p.clientY;hand.on=true;hand.auto=false;hand.lastMove=performance.now();}
+addEventListener('pointermove',pm);addEventListener('pointerdown',pm);addEventListener('touchmove',function(e){pm(e);},{passive:true});
+var said='',saidT=0;
+function say(it,en){said='<div>'+it+'</div><div style="opacity:.6;font-style:italic">'+en+'</div>';saidT=4;msg.innerHTML=said;}
+function choose(b){
+  // l'ape sceglie un fiore vicino, poi lo "sente" avvicinandosi
+  var best=null,bd=1e9;
+  for(var i=0;i<flowers.length;i++){var f=flowers[i];if(f===b.lastF)continue;var d=Math.hypot(f.x-b.x,f.y-b.y)*R(.7,1.3);if(d<bd){bd=d;best=f;}}
+  b.target=best;b.state='go';
+}
+function visit(f,b,isHand){
+  f.field=0.05;f.nectar=Math.max(0,f.nectar-0.85);
+  for(var k=0;k<26;k++){var a=R(0,6.28),s=R(30,120);sparks.push({x:f.x,y:f.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:R(.4,1)});}
+  if(isHand)say('Ti sei posata. Il campo del fiore è cambiato: chi arriva ora lo sentirà.','You landed. The flower\'s field has changed: whoever comes next will feel it.');
+}
+function step(dt,now){
+  var T=(now-t0)/1000;
+  // mano automatica se nessuno muove la mano
+  if(now-hand.lastMove>9000){hand.auto=true;}
+  if(hand.auto){
+    var tt=T*.13;hand.ax=W*(.5+.38*Math.sin(tt*1.3));hand.ay=H*(.6+.25*Math.sin(tt*2.1+1));
+    hand.x=hand.ax;hand.y=hand.ay;hand.on=T>2;
+  }
+  for(var i=0;i<flowers.length;i++){var f=flowers[i];
+    f.field=Math.min(1,f.field+dt/RECOVER);f.nectar=Math.min(1,f.nectar+dt/(RECOVER*1.6));
+    if(hand.on){var d=Math.hypot(hand.x-f.x,hand.y-f.y);
+      if(d<f.r*1.6&&f.field>.6){visit(f,null,!hand.auto);}
+    }
+  }
+  for(i=0;i<bees.length;i++){var b=bees[i];b.ph+=dt*30;
+    if(b.state==='fly'){b.timer-=dt;if(b.timer<=0)choose(b);}
+    if(b.state==='go'&&b.target){var f=b.target,dx=f.x-b.x,dy=f.y-b.y,d=Math.hypot(dx,dy);
+      // a una certa distanza sente il campo
+      if(d<f.r*7&&!b.sensed){b.sensed=true;
+        if(f.field<.55){b.state='fly';b.timer=R(.2,.6);b.lastF=f;b.sensed=false;b.skipped++;
+          b.vx=-dx/d*80+R(-40,40);b.vy=-dy/d*80+R(-40,40);
+          sparks.push({x:b.x,y:b.y,vx:0,vy:0,l:1,ring:1});
+          continue;}
+      }
+      var sp=110;b.vx+=(dx/d*sp-b.vx)*Math.min(1,dt*2.2);b.vy+=(dy/d*sp-b.vy)*Math.min(1,dt*2.2);
+      if(d<f.r*.9){b.state='sit';b.timer=R(1.6,2.8);b.x=f.x;b.y=f.y;b.sensed=false;visit(f,b,false);b.fed++;}
+    }
+    if(b.state==='sit'){b.timer-=dt;b.vx=0;b.vy=0;if(b.timer<=0){b.state='fly';b.timer=R(.3,1.2);b.lastF=b.target;b.vx=R(-90,90);b.vy=R(-110,-40);}}
+    if(b.state==='fly'){b.vx+=Math.sin(b.ph*.07)*60*dt;b.vy+=Math.cos(b.ph*.05)*60*dt;}
+    b.x+=b.vx*dt;b.y+=b.vy*dt;
+    if(b.x<10){b.x=10;b.vx=Math.abs(b.vx);}if(b.x>W-10){b.x=W-10;b.vx=-Math.abs(b.vx);}
+    if(b.y<10){b.y=10;b.vy=Math.abs(b.vy);}if(b.y>H-10){b.y=H-10;b.vy=-Math.abs(b.vy);}
+  }
+  for(i=sparks.length-1;i>=0;i--){var s=sparks[i];s.l-=dt*(s.ring?1.4:1.6);s.x+=s.vx*dt;s.y+=s.vy*dt;s.vx*=.94;s.vy*=.94;if(s.l<=0)sparks.splice(i,1);}
+  if(saidT>0){saidT-=dt;if(saidT<=0)msg.innerHTML='';}
+}
+function drawFlower(f,T){
+  var F=f.field,base=Math.min(W,H)*.09;
+  // linee di campo: anelli tremolanti, blu freddi quando il fiore è pieno, quasi spenti dopo la visita
+  for(var k=1;k<=5;k++){
+    var rr=f.r+k*base*.22*(.35+.65*F);
+    cx.beginPath();
+    for(var a=0;a<=64;a++){var ang=a/64*6.2832;
+      var wob=Math.sin(ang*f.petals+T*1.2+f.ph+k)*rr*.06*F+Math.sin(ang*3-T*.7+k*2)*rr*.02;
+      var px=f.x+Math.cos(ang)*(rr+wob),py=f.y+Math.sin(ang)*(rr+wob);
+      if(a===0)cx.moveTo(px,py);else cx.lineTo(px,py);}
+    cx.strokeStyle='rgba(140,175,255,'+(0.04+0.22*F*(1-k/6.5)).toFixed(3)+')';
+    cx.lineWidth=1;cx.stroke();
+  }
+  // raggi del campo
+  if(F>.15){for(var a2=0;a2<f.petals*2;a2++){var ang2=a2/(f.petals*2)*6.2832+f.ph+T*.05;
+    var r1=f.r*1.3,r2=f.r+base*(.25+.9*F);
+    var g=cx.createLinearGradient(f.x+Math.cos(ang2)*r1,f.y+Math.sin(ang2)*r1,f.x+Math.cos(ang2)*r2,f.y+Math.sin(ang2)*r2);
+    g.addColorStop(0,'rgba(170,200,255,'+(0.35*F).toFixed(3)+')');g.addColorStop(1,'rgba(170,200,255,0)');
+    cx.strokeStyle=g;cx.lineWidth=1.2;cx.beginPath();cx.moveTo(f.x+Math.cos(ang2)*r1,f.y+Math.sin(ang2)*r1);cx.lineTo(f.x+Math.cos(ang2)*r2,f.y+Math.sin(ang2)*r2);cx.stroke();}}
+  // petali
+  for(var p=0;p<f.petals;p++){var ang3=p/f.petals*6.2832+f.ph*.3;
+    cx.beginPath();cx.ellipse(f.x+Math.cos(ang3)*f.r*.75,f.y+Math.sin(ang3)*f.r*.75,f.r*.75,f.r*.42,ang3,0,6.2832);
+    cx.fillStyle='hsla('+f.hue+',55%,'+(38+22*f.nectar)+'%,.9)';cx.fill();}
+  cx.beginPath();cx.arc(f.x,f.y,f.r*.38,0,6.2832);cx.fillStyle='rgba(255,'+(170+70*f.nectar|0)+',60,'+(.5+.5*f.nectar)+')';cx.fill();
+}
+function drawBee(b){
+  var s=6;
+  // alone di carica
+  var g=cx.createRadialGradient(b.x,b.y,0,b.x,b.y,s*5);
+  g.addColorStop(0,'rgba(255,220,140,.35)');g.addColorStop(1,'rgba(255,220,140,0)');
+  cx.fillStyle=g;cx.beginPath();cx.arc(b.x,b.y,s*5,0,6.2832);cx.fill();
+  var w=Math.sin(b.ph)*.5+.5;
+  cx.fillStyle='rgba(230,235,255,'+(.25+.3*w)+')';
+  cx.beginPath();cx.ellipse(b.x-s*.6,b.y-s*.7,s*.9,s*.45*(.5+w),-.6,0,6.2832);cx.fill();
+  cx.beginPath();cx.ellipse(b.x+s*.6,b.y-s*.7,s*.9,s*.45*(.5+w),.6,0,6.2832);cx.fill();
+  cx.fillStyle='#e0a32a';cx.beginPath();cx.ellipse(b.x,b.y,s*1.1,s*.8,0,0,6.2832);cx.fill();
+  cx.fillStyle='#1a1408';cx.fillRect(b.x-s*.25,b.y-s*.8,s*.35,s*1.6);
+}
+function draw(T){
+  cx.fillStyle='rgba(5,6,10,1)';cx.fillRect(0,0,W,H);
+  for(var i=0;i<flowers.length;i++)drawFlower(flowers[i],T);
+  for(i=0;i<sparks.length;i++){var s=sparks[i];
+    if(s.ring){cx.strokeStyle='rgba(255,120,90,'+(s.l*.7).toFixed(3)+')';cx.lineWidth=1.5;cx.beginPath();cx.arc(s.x,s.y,(1-s.l)*30+4,0,6.2832);cx.stroke();}
+    else{cx.fillStyle='rgba(200,220,255,'+(s.l).toFixed(3)+')';cx.fillRect(s.x-1,s.y-1,2,2);}}
+  for(i=0;i<bees.length;i++)drawBee(bees[i]);
+  if(hand.on){var g=cx.createRadialGradient(hand.x,hand.y,0,hand.x,hand.y,40);
+    g.addColorStop(0,'rgba(255,200,120,'+(hand.auto?.18:.32)+')');g.addColorStop(1,'rgba(255,200,120,0)');
+    cx.fillStyle=g;cx.beginPath();cx.arc(hand.x,hand.y,40,0,6.2832);cx.fill();
+    cx.strokeStyle='rgba(255,210,140,.5)';cx.lineWidth=1;cx.beginPath();cx.arc(hand.x,hand.y,7,0,6.2832);cx.stroke();}
+  // legenda in basso a destra
+  var spent=0;for(i=0;i<flowers.length;i++)if(flowers[i].field<.55)spent++;
+  cx.fillStyle='rgba(232,226,208,.55)';cx.font=Math.max(11,Math.min(15,W/90))+'px Georgia,serif';cx.textAlign='right';
+  cx.fillText('fiori appena visitati · just visited: '+spent+' / '+flowers.length,W-4*Math.min(W,H)/100,H*.27);
+  var sk=0;for(i=0;i<bees.length;i++)sk+=bees[i].skipped;
+  cx.fillText('fiori evitati perché sentiti vuoti · flowers skipped, felt empty: '+sk,W-4*Math.min(W,H)/100,H*.27+20);
+}
+var hinted=false;
+function loop(now){
+  var dt=Math.min(.05,(now-last)/1000);last=now;var T=(now-t0)/1000;
+  step(dt,now);draw(T);
+  if(!hinted&&T>5){hinted=true;say('Il cerchio rosso: un bombo ha sentito un campo spento ed è andato altrove.','The red ring: a bee felt a spent field and went elsewhere.');}
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

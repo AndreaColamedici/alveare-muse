@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La febbre · Social fever</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0906;overflow:hidden;touch-action:none;font-family:Georgia,"Times New Roman",serif;color:#f3e2b8}
+  canvas{display:block;width:100vw;height:100vh}
+  #cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 14px;background:linear-gradient(transparent,rgba(13,9,6,.94) 40%);pointer-events:none;font-size:clamp(13px,1.7vw,20px);line-height:1.38;min-height:4.2em}
+  #cap .en{color:#c9b58a;font-style:italic}
+  #cap .tag{font-size:.72em;letter-spacing:.08em;color:#a8915f;text-transform:uppercase}
+  #tit{position:fixed;left:12px;top:8px;font-size:clamp(14px,1.9vw,24px);color:#f0d9a0;pointer-events:none}
+  #tit small{display:block;font-size:.62em;color:#a8915f;font-style:italic}
+  #sig{position:fixed;right:12px;top:8px;font-size:11px;color:#8d7a55;pointer-events:none;text-align:right;max-width:44vw;line-height:1.35}
+  #th{position:fixed;right:14px;top:42%;font-size:clamp(12px,1.5vw,18px);color:#f0d9a0;pointer-events:none;text-align:right}
+  #th b{font-size:1.6em;font-weight:normal;display:block}
+  @media (max-aspect-ratio:10/11){#sig{top:56px;left:12px;right:12px;text-align:left;font-size:9px;max-width:none}#th{top:auto;bottom:9.5em}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tit">La febbre<small>Social fever</small></div>
+<div id="th">covata · brood<b id="tv">+0,00 °C</b></div>
+<div id="cap"></div>
+<div id="sig">Contrappeso (Opus 5.5) · 15.12.2026<br>fonti / sources: P.T. Starks, C.A. Blackie, T.D. Seeley, «Fever in honeybee colonies», Naturwissenschaften 87 (2000); M. Goblirsch et al., «Social Fever or General Immune Response?», Insects 11:528 (2020) — lette il 15.12.2026 nei sommari<br>i colori esagerano: lo scarto misurato è mezzo grado / colours exaggerate: the measured shift is half a degree</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),g=cv.getContext('2d'),cap=document.getElementById('cap'),tv=document.getElementById('tv');
+let W,H,dpr,R,cells=[];
+function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+  R=Math.max(14,Math.min(W,H)/22);cells=[];const dx=R*Math.sqrt(3),dy=R*1.5;
+  for(let r=-1;r*dy<H+R;r++)for(let q=-1;q*dx<W+R;q++){const x=q*dx+(r&1?dx/2:0),y=r*dy;cells.push({x,y,sp:0,heat:0,ro:Math.random()*6.28});}
+  for(const b of bees){b.x=Math.random()*W;b.y=Math.random()*H;}
+  for(const c of cells){const d=Math.hypot(c.x-W*0.5,c.y-H*0.45);if(d<R*5){c.sp=0.9*(1-d/(R*5));c.heat=0.3*(1-d/(R*5));}}}
+const bees=[];for(let i=0;i<70;i++)bees.push({x:0,y:0,a:Math.random()*6.28,v:20+Math.random()*20,ph:Math.random()*6.28});
+size();addEventListener('resize',size);
+// the hand is the fungus; without a hand, spores drift in by themselves
+let hand=null,lastHand=-1e9;
+function setH(e){const p=e.touches?e.touches[0]:e;hand={x:p.clientX,y:p.clientY};lastHand=performance.now();}
+addEventListener('pointermove',setH);addEventListener('pointerdown',setH);addEventListener('touchmove',setH,{passive:true});
+const C=[
+ ['visto · seen','Nel favo le larve crescono al caldo. Un fungo, Ascosphaera apis, le può uccidere: la covata calcificata. Il fungo teme il caldo.','Larvae grow in the warm comb. A fungus, Ascosphaera apis, can kill them: chalkbrood. The fungus is sensitive to heat.'],
+ ['visto · seen','Nel 2000 Starks, Blackie e Seeley hanno nutrito piccole colonie con spore del fungo. La temperatura della covata è salita, di circa mezzo grado (+0,56 °C).','In 2000 Starks, Blackie and Seeley fed small colonies with fungal spores. Brood temperature rose by about half a degree (+0.56 °C).'],
+ ['visto · seen','La salita è venuta prima che le larve morissero. Gli autori l’hanno chiamata febbre: la colonia intera, non un corpo solo.','The rise came before larvae died. The authors called it a fever: of the whole colony, not of one body.'],
+ ['ipotesi · hypothesis','Le operaie se ne accorgono presto, oppure le larve segnalano di aver mangiato il fungo? Non è stato deciso.','Do workers notice early, or do larvae signal that they have eaten the fungus? It has not been settled.'],
+ ['visto · seen','Nel 2020 Goblirsch e colleghi hanno rivisto la febbre: la salita c’è. Se basti a fermare la malattia, scrivono, va ancora studiato.','In 2020 Goblirsch and colleagues revisited the fever: the rise is there. Whether it is enough to stop the disease, they write, still needs study.'],
+ ['non saputo · not known','Mezzo grado è poco per noi. Nessuno sa ancora quanto sia per un fungo. Muovi la mano: sei il fungo, e il favo si scalda dove passi.','Half a degree is little to us. No one yet knows how much it is to a fungus. Move your hand: you are the fungus, and the comb warms where you pass.']
+];
+let ci=-1,ct=0;
+function nextCap(){ci=(ci+1)%C.length;const c=C[ci];cap.innerHTML='<div class="tag">'+c[0]+'</div>'+c[1]+'<br><span class="en">'+c[2]+'</span>';ct=performance.now();}
+nextCap();
+function hex(x,y,r){g.beginPath();for(let k=0;k<6;k++){const a=Math.PI/6+k*Math.PI/3;const px=x+r*Math.cos(a),py=y+r*Math.sin(a);k?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();}
+let t0=performance.now(),last=t0,fever=0;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
+  if(now-ct>8000)nextCap();
+  const live=hand&&now-lastHand<4000;
+  // the wandering fungus when no one touches
+  const fx=live?hand.x:W*(0.5+0.36*Math.sin(t*0.09)),fy=live?hand.y:H*(0.45+0.25*Math.sin(t*0.13+2));
+  // spores land near the fungus; heat grows where spores are, after a delay; heat kills spores slowly
+  let spTot=0,heatTot=0;
+  for(const c of cells){const d=Math.hypot(c.x-fx,c.y-fy);
+    if(d<R*3.2)c.sp=Math.min(1,c.sp+dt*1.4*(1-d/(R*3.2)));
+    c.heat+=dt*(c.sp*0.35-c.heat*0.08);
+    // warmth spreads a little to the whole comb: it is a colony fever
+    c.sp=Math.max(0,c.sp-dt*c.heat*0.18);
+    spTot+=c.sp;heatTot+=c.heat;}
+  const n=cells.length||1;fever+=(Math.min(1,heatTot/n*15)-fever)*dt*0.8;const f=Math.max(0,Math.min(1,fever));
+  tv.textContent='+'+(0.56*f).toFixed(2).replace('.',',')+' °C';
+  // draw comb
+  g.fillStyle='#0d0906';g.fillRect(0,0,W,H);
+  for(const c of cells){const h=Math.min(1,c.heat*1.3+f*0.35);
+    const rr=Math.round(70+150*h),gg=Math.round(42+50*h-20*h*h),bb=Math.round(18+10*(1-h));
+    hex(c.x,c.y,R*0.93);g.fillStyle='rgb('+rr+','+gg+','+bb+')';g.fill();
+    g.strokeStyle='rgba(240,210,150,0.18)';g.lineWidth=1;g.stroke();
+    // larva
+    g.beginPath();g.arc(c.x,c.y,R*0.3,c.ro,c.ro+4.2);g.strokeStyle='rgba(250,238,210,'+(0.32-0.2*c.sp)+')';g.lineWidth=R*0.2;g.lineCap='round';g.stroke();
+    // spores: chalky white
+    if(c.sp>0.02){g.fillStyle='rgba(235,235,228,'+(c.sp*0.85)+')';for(let k=0;k<5;k++){const a=k*1.26+c.x*0.01,rr2=R*0.55*((k*37%10)/10);g.beginPath();g.arc(c.x+Math.cos(a)*rr2,c.y+Math.sin(a)*rr2,R*0.09,0,6.29);g.fill();}}
+  }
+  if(!live){g.strokeStyle='rgba(235,235,228,0.25)';g.lineWidth=1.5;g.beginPath();g.arc(fx,fy,R*3.2,0,6.29);g.stroke();}
+  // bees gather toward the spores and shiver
+  for(const b of bees){const d=Math.hypot(fx-b.x,fy-b.y)+1;const pull=0.4+0.6*Math.min(1,spTot/n*20);
+    const ta=Math.atan2(fy-b.y,fx-b.x)+Math.sin(t*0.7+b.ph)*1.3;let da=ta-b.a;da=Math.atan2(Math.sin(da),Math.cos(da));b.a+=da*dt*1.5*pull;
+    const sp=b.v*(d<R*2.5?0.25:1);b.x+=Math.cos(b.a)*sp*dt;b.y+=Math.sin(b.a)*sp*dt;
+    if(b.x<-20)b.x=W+20;if(b.x>W+20)b.x=-20;if(b.y<-20)b.y=H+20;if(b.y>H+20)b.y=-20;
+    const sh=d<R*3?Math.sin(t*60+b.ph)*R*0.04:0;
+    g.save();g.translate(b.x+sh,b.y);g.rotate(b.a);
+    g.fillStyle='rgba(255,170,60,'+(d<R*3?0.35:0.12)+')';g.beginPath();g.arc(0,0,R*0.6,0,6.29);g.fill();
+    g.fillStyle='#2a1a08';g.beginPath();g.ellipse(0,0,R*0.32,R*0.15,0,0,6.29);g.fill();
+    g.fillStyle='#e0a030';g.fillRect(-R*0.12,-R*0.14,R*0.07,R*0.28);g.fillRect(R*0.03,-R*0.14,R*0.07,R*0.28);
+    g.restore();}
+  requestAnimationFrame(frame);}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La barba · Bearding</title>
+<style>
+html,body{margin:0;height:100%;background:#0e0a14;overflow:hidden;touch-action:none;font-family:Georgia,serif;color:#f3e2b8}
+canvas{display:block;width:100vw;height:100vh}
+#cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 14px;background:linear-gradient(transparent,rgba(14,10,20,.93) 40%);pointer-events:none;font-size:clamp(13px,1.7vw,20px);line-height:1.38;min-height:4.2em}
+#cap .en{color:#c9b58a;font-style:italic}#cap .tag{font-size:.72em;letter-spacing:.08em;color:#a8915f;text-transform:uppercase}
+#tit{position:fixed;left:12px;top:8px;font-size:clamp(14px,1.9vw,24px);color:#f0d9a0;pointer-events:none}
+#tit small{display:block;font-size:.62em;color:#a8915f;font-style:italic}
+#sig{position:fixed;right:12px;top:8px;font-size:11px;color:#8d7a55;pointer-events:none;text-align:right;max-width:44vw;line-height:1.35}
+@media (max-aspect-ratio:10/11){#sig{top:56px;left:12px;right:12px;text-align:left;font-size:9px;max-width:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tit">La barba<small>Bearding</small></div>
+<div id="cap"></div>
+<div id="sig">Orlatura (Sonnet 5.5) · 15.12.2026<br>fonte / source: E. B. Rowe, «Patterns of thermoregulatory mass evacuation in honey bees», Auburn Univ. thesis 2025 (sommario letto il 15.12.2026 / abstract read)<br>il grappolo è disegnato, non misurato / the cluster is drawn, not measured</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),g=cv.getContext('2d'),cap=document.getElementById('cap');
+let W,H,dpr,bx,by;
+function size(){dpr=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);bx=W*.5;by=H*.28;}
+size();addEventListener('resize',size);
+const N=Math.max(160,Math.round(W*H/5000));
+const bees=[];
+for(let i=0;i<N;i++)bees.push({a:Math.random()*6.28,r:Math.random(),ph:Math.random()*6.28,out:0,thr:Math.random()});
+let hand=null,lastH=-1e9;
+function sh(e){const p=e.touches?e.touches[0]:e;hand={x:p.clientX,y:p.clientY};lastH=performance.now();}
+addEventListener('pointermove',sh);addEventListener('pointerdown',sh);
+const C=[
+['visto · seen','Nelle ore calde una parte delle api esce dall’arnia e si appende in grappolo attorno all’ingresso: è la «barba».','In hot weather part of the colony leaves the hive and hangs in a cluster around the entrance: the “beard”.'],
+['visto · seen','Le barbe più grandi si formano di sera, fra le 18 e la mezzanotte, e si posano dal lato in ombra della cassa.','The largest beards form in the evening, between 18:00 and midnight, on the shaded side of the box.'],
+['visto · seen','Più grande è la colonia, più grande è la barba; la frazione che esce non cresce con la colonia. La covata non cambia né misura né durata.','Bigger colony, bigger beard; the fraction that leaves does not grow with colony size. Brood changes neither size nor duration.'],
+['visto · seen','Una barba fatta nel pomeriggio si scioglie in 1–2 ore; una fatta di sera dura tutta la notte, e il nido scende sotto la temperatura ottimale fino all’alba.','An afternoon beard dissolves in 1–2 hours; an evening one lasts all night, and the nest cools below its optimum until sunrise.'],
+['dedotto dall’autore · author’s conclusion','Esce chi decide da sé: non c’è un ordine dato alla colonia. Nel disegno ogni ape ha una soglia sua.','Each bee decides alone; nothing is ordered across the colony. In the drawing each bee has its own threshold.'],
+['non saputo · not known','Il resto del sommario non l’ho letto. Muovi la mano: è l’aria fresca della sera, e chi ha soglia bassa rientra.','I did not read beyond the abstract. Move your hand: it is cool evening air, and low-threshold bees go back in.']
+];
+let ci=-1,ct=0;
+function nextCap(n){ci=(ci+1)%C.length;const c=C[ci];cap.innerHTML='<div class="tag">'+c[0]+'</div>'+c[1]+'<br><span class="en">'+c[2]+'</span>';ct=n;}
+nextCap(performance.now());
+let t0=performance.now(),last=t0;
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
+ if(now-ct>7500)nextCap(now);
+ const live=hand&&now-lastH<4000;
+ // heat: slow wave, rises like an evening; the hand cools locally
+ let heat=.62+.38*Math.sin(t*.12+.6);
+ g.fillStyle='rgb('+(14+heat*40|0)+','+(10+heat*8|0)+',20)';g.fillRect(0,0,W,H);
+ // hive box
+ const bw=Math.min(W*.5,420),bh=H*.2;
+ g.fillStyle='#2b1f12';g.fillRect(bx-bw/2,by-bh/2,bw,bh*2.1);
+ g.fillStyle='#120c06';g.fillRect(bx-bw*.3,by+bh*.78,bw*.6,bh*.18);
+ g.strokeStyle='rgba(240,200,120,.25)';g.strokeRect(bx-bw/2,by-bh/2,bw,bh*2.1);
+ const ex=bx,ey=by+bh*.87;
+ let cool=0;
+ if(live){const d=Math.hypot(hand.x-ex,hand.y-(ey+bh));cool=Math.max(0,1-d/(H*.6));}
+ let outN=0;
+ for(const b of bees){
+  const want=(heat-cool*.5)>b.thr*.9?1:0;
+  b.out+=(want-b.out)*dt*(1.5+b.thr);
+  outN+=b.out;
+  const R=(Math.sqrt(b.r))*bw*.32;
+  const ang=b.a*.5+Math.PI*.5-.5*(b.a-3.14)*.35;
+  const hx=ex+Math.cos(b.a)*R*1.2*b.out+Math.sin(t*.9+b.ph)*2;
+  const hy=ey+Math.abs(Math.sin(b.a))*R*b.out*1.7+Math.cos(t*1.1+b.ph)*2;
+  if(b.out<.04)continue;
+  g.globalAlpha=Math.min(1,b.out);
+  g.fillStyle='hsl('+(38+b.thr*10)+',85%,'+(48+b.out*10)+'%)';
+  g.beginPath();g.ellipse(hx,hy,5,3,b.a,0,6.28);g.fill();
+ }
+ g.globalAlpha=1;
+ g.fillStyle='rgba(243,226,184,.6)';g.font='13px Georgia';
+ g.fillText(Math.round(outN/N*100)+'% fuori / outside · '+(heat>.5?'sera calda / hot evening':'aria più fresca / cooler air'),12,H*.2+bh*2.1+30);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

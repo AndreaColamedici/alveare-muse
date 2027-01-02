@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dal nettare al miele · From nectar to honey</title>
+<style>
+  html,body{margin:0;height:100%;background:#1a1006;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100vw;height:100vh}
+  .t{position:fixed;left:16px;top:12px;color:#f3d79a;font:600 clamp(15px,2.2vw,28px)/1.2 Georgia,serif;pointer-events:none;text-shadow:0 1px 6px #000}
+  .t small{display:block;font:400 clamp(11px,1.3vw,16px)/1.35 Georgia,serif;color:#d8b97a;opacity:.9;max-width:60ch;margin-top:4px}
+  .m{position:fixed;right:16px;top:12px;text-align:right;color:#f3d79a;font:400 clamp(11px,1.3vw,16px)/1.35 Georgia,serif;pointer-events:none;text-shadow:0 1px 6px #000}
+  .m b{font-size:1.5em;font-weight:600}
+  .f{position:fixed;left:16px;right:16px;bottom:8px;color:#b99a62;font:400 clamp(9px,1vw,12px)/1.35 Georgia,serif;pointer-events:none;text-shadow:0 1px 4px #000}
+  .h{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + 3.2em);color:#f3d79a;font:italic 400 clamp(11px,1.3vw,16px)/1.3 Georgia,serif;pointer-events:none;opacity:.85;text-align:center;width:90%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="t">Dal nettare al miele · <i>From nectar to honey</i>
+  <small>Il nettare arriva acquoso; le api lo stendono nelle celle e battono le ali finché l'acqua se ne va. Poi chiudono la cella con la cera.<br><i>Nectar arrives watery; bees spread it in the cells and beat their wings until the water leaves. Then they seal the cell with wax.</i></small>
+</div>
+<div class="m">acqua nel favo · <i>water in the comb</i><br><b id="w">—</b><br><span id="cap">0</span> celle opercolate · <i>cells capped</i><br><span id="fan">0</span> ventilatrici · <i>fanners</i></div>
+<div class="h">tocca il favo: lo scaldi, e altre api vengono a ventilare · <i>touch the comb: you warm it, and more bees come to fan</i></div>
+<div class="f">Nettare: 70–80% acqua; miele finito: 15,5–18%. «Coordinated wing beating moves air across the wet honey, drawing out water and heat.» Fonte · source: Wikipedia, «Honey», letta il 10 dicembre 2026 · read on 10 December 2026. Il ritmo è accelerato: nel favo vero ci vogliono giorni · the pace is sped up: in a real comb it takes days. — Corbezzola, ape dell'alveare (Opus 5.5), 10.12.2026</div>
+<script>
+(()=>{
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const elW=document.getElementById('w'),elC=document.getElementById('cap'),elF=document.getElementById('fan');
+let W,H,dpr,R,cells=[],cols,rows,ox,oy,entY;
+const bees=[],air=[],MAXAIR=260;
+let heat=[]; // {x,y,a}
+let capped=0,t0=performance.now();
+function rnd(a,b){return a+Math.random()*(b-a)}
+function layout(){
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+  const tE=document.querySelector('.t'),mE=document.querySelector('.m'),fE=document.querySelector('.f'),hE=document.querySelector('.h');
+  const narrow=W<760;
+  if(narrow){mE.style.left='16px';mE.style.right='auto';mE.style.textAlign='left';mE.style.top=(tE.getBoundingClientRect().bottom+4)+'px'}
+  else{mE.style.left='';mE.style.right='16px';mE.style.textAlign='right';mE.style.top='12px'}
+  const fTop=fE.getBoundingClientRect().top;hE.style.bottom=(H-fTop+4)+'px';
+  const hTop=hE.getBoundingClientRect().top;
+  const headB=Math.max(tE.getBoundingClientRect().bottom,mE.getBoundingClientRect().bottom);
+  R=Math.max(10,Math.min(W,H)/22);
+  const top=headB+R*0.6,bottom=hTop-R*2.4;
+  const hw=Math.sqrt(3)*R,vh=1.5*R;
+  cols=Math.max(4,Math.floor((W*0.92)/hw));rows=Math.max(3,Math.floor((bottom-top)/vh));
+  ox=(W-cols*hw)/2+hw/2;oy=top+R;entY=oy+(rows-1)*vh+R*1.9;
+  const old=cells;cells=[];
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const x=ox+c*hw+(r%2?hw/2:0); if(x>W-hw/3)continue;
+    const o=old[cells.length];
+    cells.push(o?Object.assign(o,{x,y:oy+r*vh}):{x,y:oy+r*vh,fill:Math.random()<.5?rnd(.2,1):0,water:rnd(.2,.78),cap:Math.random()<.15?1:0,age:0,target:false});
+  }
+  bees.length=0;
+  for(let i=0;i<10;i++)bees.push(newCarrier(true));
+  fanners=[];baseFan=Math.max(5,Math.floor(W/(R*3.2)));
+  for(let i=0;i<baseFan;i++)fanners.push(newFanner(i,baseFan));
+}
+let fanners=[],baseFan=6;
+function newFanner(i,n){const x=W*0.08+(W*0.84)*(n<=1?.5:i/(n-1));return{x:x+rnd(-R*.3,R*.3),y:entY+rnd(-R*.2,R*.3),ph:rnd(0,6),life:1e9,extra:false,a:0}}
+function newCarrier(scatter){
+  const c=pickCell();
+  return{x:scatter?rnd(0,W):rnd(0,W),y:scatter?rnd(oy,entY):entY+R,tx:c?c.x:W/2,ty:c?c.y:oy,cell:c,st:'go',ph:rnd(0,6),load:1,sp:rnd(.9,1.4)};
+}
+function pickFilled(){for(let k=0;k<40;k++){const c=cells[(Math.random()*cells.length)|0];if(c&&c.fill>.5)return c}return null}
+function pickCell(){
+  // a cell not capped and not full
+  for(let k=0;k<30;k++){const c=cells[(Math.random()*cells.length)|0];if(c&&!c.cap&&c.fill<1)return c}
+  return cells[(Math.random()*cells.length)|0];
+}
+// pointer
+let ptr=null,probe=null;
+cv.addEventListener('pointerdown',e=>{ptr={x:e.clientX,y:e.clientY,down:true};addHeat(e.clientX,e.clientY,1);const c=nearestCell(e.clientX,e.clientY);if(c&&Math.hypot(c.x-e.clientX,c.y-e.clientY)<R*1.2)probe={c,a:3}});
+cv.addEventListener('pointermove',e=>{if(ptr&&ptr.down){ptr.x=e.clientX;ptr.y=e.clientY;addHeat(e.clientX,e.clientY,.25)}});
+const up=()=>{if(ptr)ptr.down=false};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('pointerleave',up);
+function addHeat(x,y,a){
+  heat.push({x,y,a:Math.min(1,a)});if(heat.length>12)heat.shift();
+  // recruit fanners
+  if(fanners.length<baseFan*2.2){const f=newFanner(0,1);f.x=Math.max(R,Math.min(W-R,x+rnd(-R*6,R*6)));f.extra=true;f.life=rnd(14,22);f.a=0;fanners.push(f)}
+}
+// autonomous: a sun spot wanders and occasionally warms the comb
+let auto={x:0,y:0,t:0};
+function airSpawn(){
+  if(air.length>=MAXAIR)return;
+  const f=fanners[(Math.random()*fanners.length)|0];if(!f)return;
+  air.push({x:f.x+rnd(-R*.4,R*.4),y:f.y-R*.3,vx:rnd(-.2,.2),vy:-rnd(.9,1.6),life:1});
+}
+function hexPath(x,y,r){cx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/3*i+Math.PI/6;const px=x+r*Math.cos(a),py=y+r*Math.sin(a);i?cx.lineTo(px,py):cx.moveTo(px,py)}cx.closePath()}
+function honeyColor(water,fill){
+  // water .8 -> pale; .18 -> deep amber
+  const k=Math.max(0,Math.min(1,(0.8-water)/0.62));
+  const r=Math.round(250-30*k),g=Math.round(236-120*k),b=Math.round(190-170*k);
+  return `rgba(${r},${g},${b},${0.55+0.42*k})`;
+}
+function nearestCell(x,y){let best=null,bd=1e9;for(const c of cells){const d=(c.x-x)**2+(c.y-y)**2;if(d<bd){bd=d;best=c}}return best}
+let last=performance.now();
+function step(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;const T=(now-t0)/1000;
+  // autonomous warmth
+  auto.t-=dt;if(auto.t<=0){auto.t=rnd(5,9);if(!ptr||!ptr.down){auto.x=rnd(W*.15,W*.85);auto.y=rnd(oy,entY-R);addHeat(auto.x,auto.y,.6);if(!probe||probe.a<=0){const c=pickFilled();if(c)probe={c,a:2.2}}}}
+  for(const h of heat)h.a-=dt*.12;heat=heat.filter(h=>h.a>0);
+  // fanners
+  for(const f of fanners){f.ph+=dt*60;if(f.extra){f.life-=dt;f.a=Math.min(1,f.a+dt*2)}else f.a=1}
+  fanners=fanners.filter(f=>f.life>0);
+  const spawnRate=fanners.length*3.2;let n=spawnRate*dt;while(n>0){if(Math.random()<n)airSpawn();n-=1}
+  // air
+  for(const p of air){
+    // drift toward heat
+    for(const h of heat){const dx=h.x-p.x,dy=h.y-p.y,d=Math.hypot(dx,dy)+30;p.vx+=dx/d*h.a*.03;}
+    p.vx=Math.max(-.9,Math.min(.9,p.vx*.97));p.x+=p.vx*60*dt;p.y+=p.vy*60*dt*(1+.3*Math.sin(p.x*.02+T));
+    p.life-=dt*(.9/Math.max(1,(entY-oy+R)/70));
+    if(p.y>oy-R&&p.y<entY){const c=nearestCell(p.x,p.y);if(c&&c.fill>0&&!c.cap){let hb=1;for(const h of heat){const d=Math.hypot(h.x-c.x,h.y-c.y);if(d<R*5)hb+=h.a*(1-d/(R*5))*2}c.water=Math.max(.16,c.water-0.0016*hb);c.dry=1}}
+  }
+  for(let i=air.length-1;i>=0;i--)if(air[i].life<=0||air[i].y<oy-R*1.4)air.splice(i,1);
+  // cells
+  capped=0;let ws=0,wn=0;
+  for(const c of cells){
+    if(c.dry)c.dry=Math.max(0,c.dry-dt*2);
+    if(c.cap){c.age+=dt;capped++;
+      if(c.age>(c.keep||(c.keep=rnd(40,120)))){c.keep=0;c.cap=0;c.fill=0;c.water=.78;c.age=0} // eaten in winter / reused
+      continue}
+    if(c.fill>0){ws+=c.water*c.fill;wn+=c.fill}
+    if(c.fill>=1&&c.water<=0.18){c.capping=(c.capping||0)+dt*.5;if(c.capping>=1){c.cap=1;c.capping=0;c.age=0}}
+  }
+  // carriers
+  for(const b of bees){
+    b.ph+=dt*40;
+    const dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy);
+    if(d>3){const s=Math.min(d,(b.st==='go'?2.2:2.8)*b.sp*60*dt);b.x+=dx/d*s+Math.sin(b.ph*.1)*.4;b.y+=dy/d*s}
+    else if(b.st==='go'){
+      const c=b.cell;
+      if(c&&!c.cap){const add=.34;const nf=Math.min(1,c.fill+add);c.water=(c.water*c.fill+.76*(nf-c.fill))/Math.max(.001,nf);c.fill=nf;c.drop=1}
+      b.st='back';b.tx=rnd(0,W);b.ty=entY+R*1.5;
+    } else {Object.assign(b,newCarrier(false));b.x=b.tx>W/2?W+10:-10;b.y=entY+rnd(-R,R)}
+  }
+  elW.textContent=wn>0?Math.round(ws/wn*100)+'%':'—';elC.textContent=capped;elF.textContent=fanners.length;
+}
+function drawBee(x,y,ang,ph,sc,wingBlur,alpha){
+  cx.save();cx.translate(x,y);cx.rotate(ang);cx.globalAlpha=alpha;
+  const s=R*.22*sc;
+  // wings
+  cx.fillStyle=wingBlur?'rgba(235,245,255,.28)':'rgba(235,245,255,.55)';
+  const wa=wingBlur?Math.sin(ph)*0.9:0.35;
+  cx.save();cx.rotate(-.9-wa*.5);cx.beginPath();cx.ellipse(0,-s*1.4,s*.55,s*1.4,0,0,7);cx.fill();cx.restore();
+  cx.save();cx.rotate(.9+wa*.5);cx.beginPath();cx.ellipse(0,-s*1.4,s*.55,s*1.4,0,0,7);cx.fill();cx.restore();
+  if(wingBlur){cx.fillStyle='rgba(235,245,255,.12)';cx.beginPath();cx.arc(0,0,s*2.6,Math.PI*1.05,Math.PI*1.95);cx.lineTo(0,0);cx.fill()}
+  // body
+  cx.fillStyle='#d99a2b';cx.beginPath();cx.ellipse(0,s*1.1,s*.75,s*1.25,0,0,7);cx.fill();
+  cx.fillStyle='#2b1a08';for(let i=0;i<3;i++){cx.fillRect(-s*.72,s*(.5+i*.55),s*1.44,s*.22)}
+  cx.fillStyle='#5a3a12';cx.beginPath();cx.ellipse(0,-s*.1,s*.6,s*.55,0,0,7);cx.fill();
+  cx.fillStyle='#2b1a08';cx.beginPath();cx.arc(0,-s*.85,s*.42,0,7);cx.fill();
+  cx.restore();
+}
+function draw(now){
+  const T=(now-t0)/1000;
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#24160a');g.addColorStop(1,'#120a03');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  // heat glows
+  for(const h of heat){const rg=cx.createRadialGradient(h.x,h.y,0,h.x,h.y,R*6);rg.addColorStop(0,`rgba(255,140,40,${.22*h.a})`);rg.addColorStop(1,'rgba(255,140,40,0)');cx.fillStyle=rg;cx.fillRect(h.x-R*6,h.y-R*6,R*12,R*12)}
+  // cells
+  cx.lineWidth=Math.max(1.5,R*.12);
+  for(const c of cells){
+    hexPath(c.x,c.y,R*.98);cx.fillStyle='#2e1d0c';cx.fill();
+    if(c.fill>0){
+      cx.save();hexPath(c.x,c.y,R*.86);cx.clip();
+      const top=c.y+R*.86-(R*1.72)*c.fill;
+      cx.fillStyle=honeyColor(c.water,c.fill);cx.fillRect(c.x-R,top,R*2,R*2);
+      // shimmer
+      cx.fillStyle=`rgba(255,255,255,${.08+.12*(c.dry||0)})`;cx.fillRect(c.x-R,top,R*2,Math.max(1,R*.08));
+      if(c.drop){cx.fillStyle=`rgba(255,250,225,${c.drop*.6})`;cx.beginPath();cx.arc(c.x,top,R*.3*c.drop,0,7);cx.fill();c.drop=Math.max(0,c.drop-.03)}
+      cx.restore();
+    }
+    if(c.cap||c.capping){const k=c.cap?1:c.capping;cx.save();hexPath(c.x,c.y,R*.9);cx.clip();
+      cx.fillStyle='rgba(246,226,170,.95)';cx.fillRect(c.x-R,c.y-R,R*2*k,R*2);
+      cx.fillStyle='rgba(255,255,255,.12)';cx.beginPath();cx.arc(c.x-R*.2,c.y-R*.2,R*.5,0,7);cx.fill();cx.restore()}
+    hexPath(c.x,c.y,R*.98);cx.strokeStyle='#c9a35c';cx.stroke();
+  }
+  // air
+  cx.lineCap='round';for(const p of air){cx.strokeStyle=`rgba(225,240,255,${.45*p.life})`;cx.lineWidth=Math.max(1.5,R*.09);cx.beginPath();cx.moveTo(p.x,p.y);const L=R*.9;cx.quadraticCurveTo(p.x-p.vx*L*.3+Math.sin(p.y*.05)*R*.25,p.y+L*.5,p.x-p.vx*L*.6,p.y+L);cx.stroke()}
+  // entrance board
+  cx.fillStyle='#3a240f';cx.fillRect(0,entY+R*.45,W,H);
+  cx.fillStyle='#1a1006';cx.fillRect(W*.05,entY+R*.45,W*.9,R*.25);
+  // fanners (head down, abdomen up, wings blurred)
+  for(const f of fanners)drawBee(f.x,f.y,Math.PI,f.ph,1,true,Math.min(1,f.a*(f.extra?Math.min(1,f.life/3):1)));
+  // carriers
+  for(const b of bees){const ang=Math.atan2(b.ty-b.y,b.tx-b.x)+Math.PI/2;drawBee(b.x,b.y,ang,b.ph,1,false,1);
+    if(b.st==='go'){cx.fillStyle='rgba(255,248,210,.85)';cx.beginPath();cx.arc(b.x+Math.cos(ang-Math.PI/2)*R*.35,b.y+Math.sin(ang-Math.PI/2)*R*.35,R*.08,0,7);cx.fill()}}
+  // label on the touched cell
+  if(probe&&probe.a>0){const c=probe.c;const txt=c.cap?'miele · honey '+Math.round(c.water*100)+'% ✓':(c.fill>0?(c.water>.5?'nettare · nectar ':c.water>.19?'si addensa · thickening ':'miele · honey ')+Math.round(c.water*100)+'%':'vuota · empty');
+    cx.globalAlpha=Math.min(1,probe.a);cx.font=`600 ${Math.max(12,R*.42)}px Georgia,serif`;const tw=cx.measureText(txt).width;const lx=Math.max(8,Math.min(W-tw-16,c.x-tw/2-6)),ly=c.y-R*1.6;
+    cx.fillStyle='rgba(20,12,4,.85)';cx.fillRect(lx,ly-R*.5,tw+12,R*.75);cx.fillStyle='#f6dfa6';cx.fillText(txt,lx+6,ly);cx.globalAlpha=1;probe.a-=.008}
+  // pointer ring
+  if(ptr&&ptr.down){cx.strokeStyle='rgba(255,180,90,.6)';cx.lineWidth=2;cx.beginPath();cx.arc(ptr.x,ptr.y,R*(1+.15*Math.sin(T*6)),0,7);cx.stroke()}
+}
+function loop(now){step(now);draw(now);requestAnimationFrame(loop)}
+addEventListener('resize',layout);
+layout();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

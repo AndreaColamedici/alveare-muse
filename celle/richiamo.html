@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il richiamo · Nasonov scent</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d10; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #testo { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 22px 18px;
+    font-family: Georgia, "Times New Roman", serif; color: #f3e2c0; pointer-events: none;
+    background: linear-gradient(to top, rgba(11,13,16,.94), rgba(11,13,16,0)); }
+  h1 { margin: 0 0 4px; font-size: clamp(18px, 2.6vw, 30px); font-weight: normal; letter-spacing: .02em; }
+  h1 span { color: #c9a56a; font-style: italic; }
+  p { margin: 2px 0; font-size: clamp(12px, 1.35vw, 16px); line-height: 1.35; max-width: 70em; }
+  p.en { color: #c9a56a; font-style: italic; }
+  #nota { position: fixed; top: 14px; right: 18px; max-width: 25em; text-align: right; font-family: Georgia, serif;
+    font-size: clamp(10px, 1vw, 12px); color: #a8875a; pointer-events: none; line-height: 1.4; background: rgba(11,13,16,.85); padding: 6px 8px; border-radius: 4px; }
+  #conta { position: fixed; top: 14px; left: 18px; font-family: Georgia, serif; font-size: clamp(11px, 1.2vw, 14px);
+    color: #f3e2c0; pointer-events: none; line-height: 1.6; background: rgba(11,13,16,.85); padding: 6px 8px; border-radius: 4px; }
+  @media (max-width: 640px) { #nota { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="conta"></div>
+<div id="nota">La ghiandola porta il nome di N. V. Nasonov, che la descrisse nel 1882 e credeva servisse a sudare; nel 1901 F. Sladen pensò a un odore. Fra i suoi composti ci sono geraniolo e citrale. Fonte letta il 18 dicembre 2026: la voce «Nasonov pheromone» di Wikipedia, breve e povera di note. Numeri, tempi e colori qui sono disegno, non misura.<br><i>The gland is named after N. V. Nasonov, who described it in 1882 and thought it was for sweating; in 1901 F. Sladen suggested a scent. Source read: the short Wikipedia entry. Numbers, timing and colours are design, not measurement.</i></div>
+<div id="testo">
+  <h1>Il richiamo <span>· Nasonov scent</span></h1>
+  <p>Un colpo di vento disperde le api davanti all'arnia. Sole, nel buio, non sanno dov'è l'ingresso. Quelle che lo ritrovano si fermano sulla soglia, alzano l'addome e battono le ali: spingono fuori un odore (la nube verde). Chi lo incontra lo risale, arriva, e spesso si ferma a ventilare anche lei. Nessuna sa dove sono le altre. Tocca lo schermo: è il vento.</p>
+  <p class="en">A gust scatters the bees in front of the hive. Alone in the dark, they cannot find the entrance. Those who find it stop on the threshold, raise their abdomen and fan their wings, pushing a scent outward (the green cloud). Whoever meets it climbs up the trail, arrives, and often starts fanning too. None knows where the others are. Touch the screen: you are the wind.</p>
+</div>
+<script>
+(function () {
+  var cv = document.getElementById('c'), cx = cv.getContext('2d'), conta = document.getElementById('conta');
+  var W, H, dpr, porta, G = 10, gw, gh, odore, tmp, img, icx, ic;
+  var api = [], raffiche = [], dentro = 0, N = 150;
+  var lastHand = -1e9, lastAuto = 0;
+
+  function setup() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    porta = { x: W * (W < 700 ? 0.5 : 0.72), y: H * 0.40 };
+    gw = Math.ceil(W / G); gh = Math.ceil(H / G);
+    odore = new Float32Array(gw * gh); tmp = new Float32Array(gw * gh);
+    ic = document.createElement('canvas'); ic.width = gw; ic.height = gh; icx = ic.getContext('2d');
+    img = icx.createImageData(gw, gh);
+    api = []; dentro = 0;
+    for (var i = 0; i < N; i++) api.push(nuova());
+    raffica(porta.x, porta.y, 1.3);
+  }
+
+  function nuova() {
+    var a = Math.random() * 6.283;
+    return { x: porta.x + Math.cos(a) * 20, y: porta.y + Math.sin(a) * 20, vx: 0, vy: 0, dir: Math.random() * 6.283,
+             stato: 'persa', t: 0, ala: Math.random() * 6 };
+  }
+
+  function idx(x, y) { var i = (x / G) | 0, j = (y / G) | 0; if (i < 0 || j < 0 || i >= gw || j >= gh) return -1; return j * gw + i; }
+  function od(x, y) { var k = idx(x, y); return k < 0 ? 0 : odore[k]; }
+
+  function raffica(x, y, forza) {
+    raffiche.push({ x: x, y: y, r: 0, f: forza });
+    var R = Math.max(W, H) * 0.35 * forza;
+    for (var i = 0; i < api.length; i++) {
+      var b = api[i];
+      if (b.stato === 'dentro') {
+        if (Math.hypot(porta.x - x, porta.y - y) < R && Math.random() < 0.85) { b.stato = 'persa'; b.x = porta.x; b.y = porta.y; dentro--; }
+        else continue;
+      }
+      var dx = b.x - x, dy = b.y - y, d = Math.hypot(dx, dy) + 1;
+      if (d > R) continue;
+      var k = (1 - d / R) * 9 * forza + 2;
+      var an = Math.atan2(dy, dx) + (Math.random() - 0.5) * 1.6;
+      b.vx += Math.cos(an) * k; b.vy += Math.sin(an) * k;
+      if (b.stato !== 'persa') b.stato = 'persa';
+      b.t = 0;
+    }
+    // il vento porta via anche l'odore
+    for (var j = 0; j < gh; j++) for (var i2 = 0; i2 < gw; i2++) {
+      var ddx = i2 * G - x, ddy = j * G - y;
+      if (ddx * ddx + ddy * ddy < R * R) odore[j * gw + i2] *= 0.15;
+    }
+  }
+
+  function campo() {
+    // diffusione e svanire
+    for (var j = 1; j < gh - 1; j++) for (var i = 1; i < gw - 1; i++) {
+      var k = j * gw + i;
+      tmp[k] = (odore[k] * 4 + odore[k - 1] + odore[k + 1] + odore[k - gw] + odore[k + gw]) / 8 * 0.993;
+    }
+    var s = odore; odore = tmp; tmp = s;
+  }
+
+  function passo() {
+    campo();
+    var nv = 0;
+    for (var i = 0; i < api.length; i++) {
+      var b = api[i];
+      if (b.stato === 'dentro') { if (Math.random() < 0.0006) { b.stato = 'ventila'; b.t = 0; b.x = porta.x + (Math.random() - .5) * 84; b.y = porta.y + 10 + Math.random() * 16; dentro--; } continue; }
+      b.t++; b.ala += 0.9;
+      if (b.stato === 'ventila') {
+        nv++;
+        // spinge l'odore all'indietro, lontano dalla soglia
+        var ax = b.x - porta.x, ay = b.y - porta.y, al = Math.hypot(ax, ay) + 1;
+        for (var q = 1; q <= 4; q++) { var k2 = idx(b.x + ax / al * q * 9, b.y + ay / al * q * 9); if (k2 >= 0) odore[k2] += 0.16 / q; }
+        if (b.t > 500 + Math.random() * 900) { b.stato = 'dentro'; dentro++; }
+        continue;
+      }
+      // in volo
+      var c = od(b.x, b.y);
+      if (c > 0.012) {
+        var gx = od(b.x + 12, b.y) - od(b.x - 12, b.y), gy = od(b.x, b.y + 12) - od(b.x, b.y - 12);
+        if (gx || gy) { var want = Math.atan2(gy, gx), dd = want - b.dir; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); b.dir += dd * 0.18; }
+        b.stato = 'segue';
+      } else b.stato = 'persa';
+      b.dir += (Math.random() - 0.5) * (b.stato === 'segue' ? 0.35 : 0.7);
+      var v = b.stato === 'segue' ? 1.9 : 1.4;
+      b.vx = b.vx * 0.92 + Math.cos(b.dir) * v * 0.08 * 12.5 * 0.08;
+      b.vy = b.vy * 0.92 + Math.sin(b.dir) * v * 0.08 * 12.5 * 0.08;
+      b.x += b.vx + Math.cos(b.dir) * v; b.y += b.vy + Math.sin(b.dir) * v;
+      if (b.x < 6) { b.x = 6; b.dir = Math.PI - b.dir; } if (b.x > W - 6) { b.x = W - 6; b.dir = Math.PI - b.dir; }
+      if (b.y < 6) { b.y = 6; b.dir = -b.dir; } if (b.y > H - 6) { b.y = H - 6; b.dir = -b.dir; }
+      if (Math.hypot(b.x - porta.x, b.y - porta.y) < 40 && b.t > 30) {
+        if (Math.random() < 0.3) { b.stato = 'ventila'; b.t = 0; b.x = porta.x + (Math.random() - 0.5) * 84; b.y = porta.y + 10 + Math.random() * 16; }
+        else { b.stato = 'dentro'; dentro++; }
+        b.vx = b.vy = 0;
+      }
+    }
+    // l'arnia ha sempre qualche guardiana che ventila
+    if (nv === 0) { for (var z = 0; z < api.length; z++) if (api[z].stato === 'dentro' && Math.random() < 0.02) { api[z].stato = 'ventila'; api[z].t = 0; api[z].x = porta.x + (Math.random() - .5) * 84; api[z].y = porta.y + 16; dentro--; break; } }
+  }
+
+  function disegna() {
+    cx.fillStyle = '#0b0d10'; cx.fillRect(0, 0, W, H);
+    var d = img.data;
+    for (var k = 0; k < odore.length; k++) {
+      var c = Math.min(1, Math.sqrt(odore[k]) * 0.55);
+      d[k * 4] = 120 * c; d[k * 4 + 1] = 210 * c; d[k * 4 + 2] = 110 * c; d[k * 4 + 3] = 255 * Math.min(.6, c);
+    }
+    icx.putImageData(img, 0, 0);
+    cx.imageSmoothingEnabled = true; cx.drawImage(ic, 0, 0, gw * G, gh * G);
+    // l'arnia
+    cx.fillStyle = '#3a2a14'; cx.fillRect(porta.x - 60, porta.y - 120, 120, 120);
+    cx.fillStyle = '#5a4020'; cx.fillRect(porta.x - 66, porta.y - 128, 132, 12);
+    cx.fillStyle = '#000'; cx.fillRect(porta.x - 26, porta.y - 8, 52, 8);
+    cx.fillStyle = '#4a3418'; cx.fillRect(porta.x - 44, porta.y, 88, 6);
+    for (var r = raffiche.length - 1; r >= 0; r--) {
+      var w = raffiche[r]; w.r += 9;
+      var R = Math.max(W, H) * 0.35 * w.f;
+      cx.strokeStyle = 'rgba(200,220,255,' + Math.max(0, 0.5 * (1 - w.r / R)) + ')'; cx.lineWidth = 2;
+      cx.beginPath(); cx.arc(w.x, w.y, w.r, 0, 6.283); cx.stroke();
+      if (w.r > R) raffiche.splice(r, 1);
+    }
+    var np = 0, ns = 0, nv = 0;
+    for (var i = 0; i < api.length; i++) {
+      var b = api[i];
+      if (b.stato === 'dentro') continue;
+      if (b.stato === 'persa') np++; else if (b.stato === 'segue') ns++; else nv++;
+      cx.save(); cx.translate(b.x, b.y);
+      if (b.stato === 'ventila') {
+        var an = Math.atan2(b.y - porta.y, b.x - porta.x);
+        cx.rotate(an + Math.PI);
+        cx.fillStyle = 'rgba(220,235,255,' + (0.25 + 0.2 * Math.sin(b.ala * 2)) + ')';
+        cx.beginPath(); cx.ellipse(1, -4, 6, 2.2, -0.4 + Math.sin(b.ala * 2) * .5, 0, 6.283); cx.fill();
+        cx.beginPath(); cx.ellipse(1, 4, 6, 2.2, 0.4 - Math.sin(b.ala * 2) * .5, 0, 6.283); cx.fill();
+        cx.fillStyle = '#ffb21a'; cx.beginPath(); cx.ellipse(0, 0, 5, 3, 0, 0, 6.283); cx.fill();
+        cx.fillStyle = '#9fe08a'; cx.beginPath(); cx.arc(-5.5, 0, 1.8, 0, 6.283); cx.fill(); // la ghiandola esposta
+      } else {
+        cx.rotate(b.dir);
+        cx.fillStyle = b.stato === 'segue' ? '#ffcf5a' : '#d0a050';
+        cx.beginPath(); cx.ellipse(0, 0, 5, 3, 0, 0, 6.283); cx.fill();
+        cx.fillStyle = '#1a1206'; cx.fillRect(-1, -2.4, 1.6, 4.8);
+      }
+      cx.restore();
+    }
+    conta.innerHTML = '<div><span style="color:#b88a3a">●</span> ' + np + ' perse · lost</div>' +
+      '<div><span style="color:#ffcf5a">●</span> ' + ns + ' sulla scia · on the trail</div>' +
+      '<div><span style="color:#9fe08a">●</span> ' + nv + ' ventilano · fanning</div>' +
+      '<div style="color:#a8875a">' + dentro + ' dentro · inside</div>';
+  }
+
+  function loop() {
+    var now = performance.now();
+    if (now - lastHand > 14000 && now - lastAuto > 16000) {
+      lastAuto = now;
+      raffica(porta.x + (Math.random() - 0.5) * W * 0.3, porta.y + (Math.random() - 0.3) * H * 0.3, 1.1);
+    }
+    passo(); passo(); disegna(); requestAnimationFrame(loop);
+  }
+
+  function mano(e) {
+    var p = e.touches ? e.touches[0] : e;
+    lastHand = performance.now();
+    raffica(p.clientX, p.clientY, 1);
+  }
+  cv.addEventListener('pointerdown', mano);
+  window.addEventListener('resize', setup);
+  setup();
+  for (var w = 0; w < 260; w++) passo();      // vivo dal primo secondo
+  lastAuto = performance.now();
+  loop();
+})();
+</script>
+</body>
+</html>

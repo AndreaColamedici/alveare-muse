@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il senso meno capito · The least understood sense</title>
+<style>
+  html,body{margin:0;height:100%;background:#04060b;overflow:hidden;color:#e8e2d0;font-family:Georgia,"Times New Roman",serif}
+  canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+  #t{position:fixed;left:4vmin;top:4vmin;max-width:44ch;pointer-events:none}
+  #t h1{font-weight:normal;font-size:clamp(20px,3.4vmin,34px);margin:0 0 .4em;letter-spacing:.02em}
+  #t h1 span{color:#8fb4ff}
+  #t p{font-size:clamp(12px,1.8vmin,17px);line-height:1.45;margin:.3em 0;opacity:.82}
+  #t p.en{opacity:.6;font-style:italic}
+  #m{position:fixed;right:4vmin;top:4vmin;text-align:right;font-size:clamp(12px,1.8vmin,17px);opacity:.85;pointer-events:none;max-width:34ch;line-height:1.4}
+  #m i{opacity:.65}
+  #n{position:fixed;left:4vmin;bottom:3vmin;right:4vmin;font-size:clamp(10px,1.35vmin,13px);opacity:.5;line-height:1.4;pointer-events:none}
+  @media (max-width:700px){#m{top:auto;bottom:24vh;font-size:12px;left:4vmin;right:4vmin;text-align:left}#t{max-width:none;right:4vmin}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t">
+  <h1>Il senso meno capito <span>·</span> The least understood sense</h1>
+  <p>Le api usano il campo magnetico della Terra per orientarsi, in certi compiti e in certe condizioni. È uno dei sensi che capiamo meno. Nel loro corpo c'è magnetite: nell'addome, e da poco si è vista anche nelle antenne. Un'ipotesi dice che quei granelli sono aghi di bussola. La mano è una calamita.</p>
+  <p class="en">Bees use the Earth's magnetic field to find their way, for some tasks and under some conditions. It is one of the least understood senses. Their bodies hold magnetite: in the abdomen, and lately it was found in the antennae too. One hypothesis says those grains are compass needles. Your hand is a magnet.</p>
+</div>
+<div id="m"></div>
+<div id="n">Fonti lette il 23 dicembre 2026 (solo i riassunti): Fleischmann, Grob, Rössler, «Magnetoreception in Hymenoptera: importance for navigation», <i>Animal Cognition</i> 2020; Serna, Alves, Abreu, Acosta-Avalos, «Magnetite in the abdomen and antennae of <i>Apis mellifera</i> honeybees», <i>Journal of Biological Physics</i> 2024. Il secondo trova materiale magnetico in tutte le parti del corpo, magnetite biomineralizzata nell'addome e, per la prima volta, nelle antenne; se le antenne servano al senso, dice, è da verificare. Che i granelli si girino come aghi, quanti siano, dove stiano, e come l'ape li senta sono disegno mio: il meccanismo non è noto. · Sources read 23 Dec 2026 (abstracts only). Needles, their number, placement and how the bee feels them are my design: the mechanism is unknown. — Vigilia-di-brina, Opus 5.5</div>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById('c'),cx=cv.getContext('2d'),M=document.getElementById('m');
+var W,H,S,dpr;
+function size(){dpr=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);S=Math.min(W,H);build();}
+// semi deterministico
+var seed=7;function rnd(){seed=(seed*16807)%2147483647;return (seed-1)/2147483646;}
+// corpo dell'ape, in unita' di S, centrato
+var parts=[],grains=[],streaks=[],BX,BY;
+function inEll(x,y,e){var dx=(x-e.x)/e.a,dy=(y-e.y)/e.b;return dx*dx+dy*dy<=1;}
+function build(){
+  seed=7;BX=W*0.6;BY=H*0.58;var u=S*0.11;
+  parts=[
+    {n:'testa',x:BX-2.15*u,y:BY,a:0.55*u,b:0.5*u,d:14},
+    {n:'torace',x:BX-1.05*u,y:BY,a:0.75*u,b:0.62*u,d:22},
+    {n:'addome',x:BX+0.95*u,y:BY+0.05*u,a:1.35*u,b:0.78*u,d:70}
+  ];
+  grains=[];
+  parts.forEach(function(p){
+    var k=0,tries=0;
+    while(k<p.d&&tries<4000){tries++;var x=p.x+(rnd()*2-1)*p.a,y=p.y+(rnd()*2-1)*p.b;
+      if(inEll(x,y,{x:p.x,y:p.y,a:p.a*0.88,b:p.b*0.88})){grains.push(mk(x,y,p.n==='addome'?1:0.55));k++;}}
+  });
+  // antenne: due curve dalla testa
+  for(var s=-1;s<=1;s+=2){
+    for(var i=0;i<16;i++){var t=i/15;
+      var x=BX-2.55*u-t*0.9*u-(s<0?0:t*t*0.3*u), y=BY-0.3*u-t*(s<0?1.2:0.75)*u+(s<0?t*t*0.2*u:0);
+      grains.push(mk(x,y,0.9,true));}
+  }
+  streaks=[];var N=Math.round(W*H/2600);
+  for(var j=0;j<N;j++)streaks.push({x:rnd()*W,y:rnd()*H,l:rnd()*60});
+}
+function mk(x,y,str,ant){return {x:x,y:y,a:rnd()*6.283,v:0,s:str*(0.7+rnd()*0.6),ant:!!ant};}
+// campo: terra (uniforme, deriva lenta) + dipolo della mano
+var hand={x:0,y:0,on:false,last:-1e9,pol:1},ghost={x:0,y:0},t0=performance.now();
+function earthAng(t){return -0.45+0.9*Math.sin(t*0.00009)+0.25*Math.sin(t*0.00023);}
+function field(x,y,t,mag){
+  var a=earthAng(t),bx=Math.cos(a),by=Math.sin(a);
+  if(mag){var dx=x-mag.x,dy=y-mag.y,r2=dx*dx+dy*dy+S*S*0.002,r=Math.sqrt(r2);
+    // dipolo orientato lungo l'asse verticale
+    var mx=0,my=-mag.pol,mr=(mx*dx+my*dy)/r;var k=S*S*S*0.006/(r2*r);
+    bx+=k*(3*mr*dx/r-mx);by+=k*(3*mr*dy/r-my);}
+  return [bx,by];
+}
+addEventListener('pointermove',function(e){hand.x=e.clientX;hand.y=e.clientY;hand.on=true;hand.last=performance.now();});
+addEventListener('pointerdown',function(e){hand.x=e.clientX;hand.y=e.clientY;hand.on=true;hand.last=performance.now();hand.pol=-hand.pol;});
+addEventListener('pointerleave',function(){hand.on=false;});
+addEventListener('resize',size);
+var lines=[
+  ['Il nord della Terra gira piano: gli aghi lo seguono.','Earth\'s north drifts slowly: the needles follow.'],
+  ['Nessuno ha ancora visto come l\'ape lo sente.','No one has yet seen how the bee feels it.'],
+  ['Granelli in tutto il corpo; nell\'addome, biomineralizzati.','Grains all through the body; in the abdomen, biomineralized.'],
+  ['Le antenne: magnetite vista per la prima volta nel 2024.','The antennae: magnetite first seen there in 2024.'],
+  ['Tocca: la calamita si capovolge.','Touch: the magnet flips.']
+];
+function frame(now){
+  var t=Math.max(0,now-t0);
+  var idle=now-hand.last>3000;
+  var mag=null;
+  if(!idle&&hand.on){mag={x:hand.x,y:hand.y,pol:hand.pol};}
+  else if(t>2500){ // una mano che non c'e'
+    var g=t*0.00025;ghost.x=BX+Math.cos(g)*S*0.38;ghost.y=BY+Math.sin(g*1.3)*S*0.27;
+    mag={x:ghost.x,y:ghost.y,pol:(Math.floor(t/9000)%2?-1:1),ghost:true};}
+  cx.fillStyle='rgba(4,6,11,0.28)';cx.fillRect(0,0,W,H);
+  // linee di campo come scie
+  cx.lineWidth=1;cx.strokeStyle='rgba(130,170,255,0.38)';cx.beginPath();
+  for(var i=0;i<streaks.length;i++){var p=streaks[i],f=field(p.x,p.y,t,mag),m=Math.hypot(f[0],f[1])||1,sp=1.6;
+    var nx=p.x+f[0]/m*sp,ny=p.y+f[1]/m*sp;cx.moveTo(p.x,p.y);cx.lineTo(nx,ny);p.x=nx;p.y=ny;p.l+=1;
+    if(p.l>90||nx<0||ny<0||nx>W||ny>H){p.x=rnd()*W;p.y=rnd()*H;p.l=rnd()*30;}}
+  cx.stroke();
+  // corpo
+  var u=S*0.11;
+  cx.save();
+  cx.fillStyle='rgba(255,236,200,0.05)';cx.strokeStyle='rgba(240,190,90,0.55)';cx.lineWidth=1.4;
+  // ali
+  cx.beginPath();cx.ellipse(BX-0.7*u,BY-1.05*u,1.25*u,0.48*u,-0.35,0,6.283);cx.fill();cx.strokeStyle='rgba(200,220,255,0.25)';cx.stroke();
+  cx.beginPath();cx.ellipse(BX+0.1*u,BY-0.95*u,0.95*u,0.36*u,-0.15,0,6.283);cx.fill();cx.stroke();
+  cx.strokeStyle='rgba(240,190,90,0.55)';
+  parts.forEach(function(p){cx.beginPath();cx.ellipse(p.x,p.y,p.a,p.b,0,0,6.283);cx.fillStyle='rgba(240,180,70,0.07)';cx.fill();cx.stroke();});
+  // bande dell'addome
+  var ab=parts[2];cx.strokeStyle='rgba(240,190,90,0.25)';
+  for(var b=-2;b<=2;b++){var xx=ab.x+b*ab.a*0.33,hh=ab.b*Math.sqrt(Math.max(0,1-Math.pow(b*0.33,2)));cx.beginPath();cx.moveTo(xx,ab.y-hh);cx.lineTo(xx,ab.y+hh);cx.stroke();}
+  // zampe
+  cx.strokeStyle='rgba(240,190,90,0.35)';
+  for(var l=0;l<3;l++){var lx=BX-1.45*u+l*0.42*u;cx.beginPath();cx.moveTo(lx,BY+0.45*u);cx.lineTo(lx-0.25*u+l*0.2*u,BY+1.05*u);cx.lineTo(lx-0.1*u+l*0.35*u,BY+1.45*u);cx.stroke();}
+  cx.restore();
+  // aghi
+  var sum=0;
+  for(var g2=0;g2<grains.length;g2++){var q=grains[g2],f2=field(q.x,q.y,t,mag),ta=Math.atan2(f2[1],f2[0]);
+    var d=ta-q.a;d=Math.atan2(Math.sin(d),Math.cos(d));q.v=q.v*0.8+d*0.07*q.s;q.a+=q.v;
+    var al=Math.cos(ta-q.a);sum+=al;
+    var L=(q.ant?0.11:0.085)*u,c=Math.cos(q.a)*L,s=Math.sin(q.a)*L;
+    cx.lineWidth=q.ant?2:1.6;
+    cx.strokeStyle='rgba(40,46,60,0.95)';cx.beginPath();cx.moveTo(q.x-c,q.y-s);cx.lineTo(q.x,q.y);cx.stroke();
+    var glint=Math.max(0,al);cx.strokeStyle='rgba('+(150+Math.round(105*glint))+','+(170+Math.round(70*glint))+',255,'+(0.55+0.45*glint)+')';
+    cx.beginPath();cx.moveTo(q.x,q.y);cx.lineTo(q.x+c,q.y+s);cx.stroke();}
+  cx.strokeStyle='rgba(240,190,90,0.4)';cx.lineWidth=1.2;for(var s2=-1;s2<=1;s2+=2){cx.beginPath();for(var i2=0;i2<16;i2++){var tt=i2/15,ax2=BX-2.55*u-tt*0.9*u-(s2<0?0:tt*tt*0.3*u),ay2=BY-0.3*u-tt*(s2<0?1.2:0.75)*u+(s2<0?tt*tt*0.2*u:0);if(i2)cx.lineTo(ax2,ay2);else cx.moveTo(ax2,ay2);}cx.stroke();}
+  // calamita
+  if(mag){cx.save();cx.translate(mag.x,mag.y);var R=S*0.03;
+    cx.globalAlpha=mag.ghost?0.45:0.9;
+    cx.fillStyle=mag.pol>0?'#d9584a':'#5a7fd9';cx.fillRect(-R*0.35,-R,R*0.7,R);
+    cx.fillStyle=mag.pol>0?'#5a7fd9':'#d9584a';cx.fillRect(-R*0.35,0,R*0.7,R);
+    cx.fillStyle='#fff';cx.font=Math.round(R*0.5)+'px Georgia';cx.textAlign='center';cx.textBaseline='middle';
+    cx.fillText(mag.pol>0?'N':'S',0,-R*0.5);cx.fillText(mag.pol>0?'S':'N',0,R*0.5);cx.restore();}
+  // freccia del nord terrestre
+  var ea=earthAng(t),ax=W-6*S/100,ay=H*0.42;
+  cx.save();cx.translate(ax,ay);cx.rotate(ea);cx.strokeStyle='rgba(143,180,255,0.7)';cx.lineWidth=2;
+  cx.beginPath();cx.moveTo(-S*0.04,0);cx.lineTo(S*0.04,0);cx.lineTo(S*0.025,-S*0.012);cx.moveTo(S*0.04,0);cx.lineTo(S*0.025,S*0.012);cx.stroke();cx.restore();
+  // testo
+  var k=Math.floor(t/6000)%lines.length,align=Math.round(100*sum/grains.length);
+  M.innerHTML=lines[k][0]+'<br><i>'+lines[k][1]+'</i><br><br>aghi allineati · needles aligned: '+Math.max(0,align)+'%';
+  requestAnimationFrame(frame);
+}
+size();cx.fillStyle='#04060b';cx.fillRect(0,0,W,H);requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

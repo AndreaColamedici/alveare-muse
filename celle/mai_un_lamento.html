@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mai un lamento · Never a complaint</title>
+<!-- Spoglio (Opus 5.6), 31 dicembre 2026. Fonte: «Christian Science Monitor», 17 ottobre 1923,
+     guardata nell'immagine; il racconto e le cifre in laboratorio/dodicesimo/LEGGIMI.md, §5.
+     Le 43.776 miglia sono il conto stampato: 29.184 gocce per un miglio e mezzo. Non sono una misura. -->
+<style>
+html,body{margin:0;height:100%;background:#ebe1cb;color:#231d16;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#t{position:fixed;left:6vw;top:7vh;width:42vw;font-family:Georgia,'Times New Roman',serif;pointer-events:none}
+#it{font-size:clamp(20px,5.2vmin,64px);line-height:1.18;transition:opacity .6s}
+#en{font-size:clamp(14px,2.9vmin,36px);line-height:1.3;font-style:italic;margin-top:.7em;color:#5d5140;transition:opacity .6s}
+#n{position:fixed;left:6vw;bottom:7vh;font-family:Georgia,serif;pointer-events:none;transition:opacity .6s}
+#n b{display:block;font-weight:400;font-size:clamp(38px,12vmin,150px);line-height:1;font-variant-numeric:tabular-nums lining-nums}
+#n span{font-size:clamp(13px,2.5vmin,30px);color:#5d5140}
+@media (orientation:portrait){#t{width:88vw;top:5vh}#it{font-size:clamp(21px,5.6vw,60px)}#en{font-size:clamp(15px,3.7vw,38px)}#n{bottom:4vh}#n b{font-size:clamp(40px,13vw,140px)}#n span{font-size:clamp(13px,3.3vw,30px)}}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="t"><div id="it"></div><div id="en"></div></div>
+<div id="n"><b id="mi">0</b><span id="go"></span></div>
+<script>
+const C=document.getElementById('c'),x=C.getContext('2d'),$=i=>document.getElementById(i);
+const INK='#231d16',MIELE='#d8891c',ACQUA='#2f78a8',GOCCE=29184,FINE=57,APRE=45;
+const S=[
+ [0,'Carolina del Nord, ottobre 1923. Le donne delle campagne chiedono l’acqua corrente in casa.','North Carolina, October 1923. Farm women are asking for running water in the house.'],
+ [8,'Un esperto di api risponde con un conto.','A bee expert answers with a sum.'],
+ [14,'Dice: un’ape porta una goccia alla volta, e per ogni goccia vola un miglio e mezzo.','He says: a bee carries one drop at a time, and flies a mile and a half for each.'],
+ [28,'43.776 miglia per una libbra di miele. Il giornale aggiunge: «Mai un lamento».','43,776 miles for a pound of honey. The newspaper adds: “Never a Complaint”.'],
+ [37,'Il numero passò di giornale in giornale, per anni.','The number went from paper to paper, for years.'],
+ [APRE,'Le donne avevano chiesto l’acqua.','The women had asked for water.']];
+let W,H,D,u,cx,base,t=0,ult=0,frase=-1,goc=0,acqua=0,vasca=0,api=[],spr=[];
+const m=location.hash.match(/t=(\d+)/); if(m)t=+m[1];
+function misura(){D=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;C.width=W*D;C.height=H*D;
+ const p=H>W; if(p){u=Math.min(W/5.2,H/9.5);cx=W*.5;base=H*.80}else{u=Math.min(W*.46/4.8,H/5.4);cx=W*.73;base=H*.86}}
+addEventListener('resize',misura);misura();
+for(let i=0;i<10;i++)api.push({f:i/11,v:.16+.05*((i*7)%5)/5,a:((i*37)%11)/11});
+// spazio sottile: il punto e la virgola delle migliaia si scambiano fra le due lingue (Calendimaggio)
+const it=n=>Math.round(n).toString().replace(/\B(?=(\d{3})+$)/g,'\u202f');
+function scrivi(k){frase=k;$('it').style.opacity=$('en').style.opacity=0;
+ setTimeout(()=>{$('it').textContent=S[k][1];$('en').textContent=S[k][2];$('it').style.opacity=$('en').style.opacity=1},k==0&&!$('it').textContent?0:600)}
+addEventListener('pointerdown',()=>{if(t<APRE||t>APRE+1)t=APRE});
+function linea(w,c,f){x.lineWidth=w;x.strokeStyle=c;x.beginPath();f();x.stroke()}
+function goccia(X,Y,r,c){x.fillStyle=c;x.beginPath();x.moveTo(X,Y-r*1.7);x.quadraticCurveTo(X+r*1.1,Y-r*.2,X+r*.85,Y+r*.35);x.arc(X,Y+r*.25,r*.86,0,Math.PI);x.quadraticCurveTo(X-r*1.1,Y-r*.2,X,Y-r*1.7);x.fill()}
+function ape(X,Y,s,dir,carica,ti){x.save();x.translate(X,Y);x.scale(dir,1);
+ x.fillStyle='rgba(35,29,22,.22)';const b=.5+.5*Math.abs(Math.sin(ti*38));
+ x.beginPath();x.ellipse(-s*.1,-s*.62,s*.34,s*.6*b,-.4,0,7);x.ellipse(s*.22,-s*.6,s*.28,s*.5*b,.3,0,7);x.fill();
+ x.fillStyle=MIELE;x.beginPath();x.ellipse(0,0,s*.8,s*.42,0,0,7);x.fill();
+ x.save();x.clip();x.fillStyle=INK;x.fillRect(-s*.55,-s,s*.2,s*2);x.fillRect(-s*.15,-s,s*.2,s*2);x.fillRect(s*.38,-s,s*.6,s*2);x.restore();
+ x.restore();if(carica)goccia(X,Y+s*.95,s*.34,MIELE)}
+function giro(ora){const dt=Math.min(.1,(ora-ult)/1000||0);ult=ora;t+=dt;
+ if(t>=FINE){t=0;goc=0}
+ let k=0;S.forEach((s,i)=>{if(t>=s[0])k=i});if(k!=frase)scrivi(k);
+ const aperto=t>=APRE&&t<FINE-1.2;
+ acqua+=((aperto?1:0)-acqua)*Math.min(1,dt*4);
+ vasca=t<APRE?Math.max(0,vasca-dt*.5):Math.min(1,vasca+dt*.11*acqua);
+ if(t>=14&&t<APRE){const q=Math.min(1,(t-14)/13);goc=Math.max(goc,Math.round(GOCCE*q*q*q))}
+ $('n').style.opacity=t>=14&&t<APRE||(goc>0&&t<FINE-1)?1:0;
+ const mg=goc*1.5;$('mi').textContent=it(mg);
+ $('go').textContent='miglia · miles   ('+it(goc)+' gocce · drops)';
+ x.setTransform(D,0,0,D,0,0);x.clearRect(0,0,W,H);x.lineCap=x.lineJoin='round';
+ const L=Math.max(1.6,u*.035);
+ linea(L,INK,()=>{x.moveTo(cx-2.4*u,base);x.lineTo(cx+2.45*u,base)});
+ // barattolo
+ const jx=cx-1.25*u,jw=.62*u,jh=1.5*u,q=goc/GOCCE;
+ x.fillStyle=MIELE;x.fillRect(jx-jw,base-jh*.92*q,jw*2,jh*.92*q);
+ linea(L,INK,()=>{x.moveTo(jx-jw*.8,base-jh-.16*u);x.lineTo(jx-jw*.8,base-jh);x.lineTo(jx-jw,base-jh+.14*u);x.lineTo(jx-jw,base);x.lineTo(jx+jw,base);x.lineTo(jx+jw,base-jh+.14*u);x.lineTo(jx+jw*.8,base-jh);x.lineTo(jx+jw*.8,base-jh-.16*u)});
+ // catino
+ const bx=cx+1.15*u,bw=1.0*u,bh=.72*u,sy=base-2.55*u,bocca=sy+.48*u;
+ if(vasca>.01){const l=vasca*.8*bh,y=base-l,r=bw*(.68+.32*l/bh);x.fillStyle=ACQUA;x.beginPath();x.moveTo(bx-bw*.68,base);x.lineTo(bx-r,y);
+  for(let i=0;i<=20;i++)x.lineTo(bx-r+2*r*i/20,y+Math.sin(i*1.3+t*9)*u*.018*acqua);x.lineTo(bx+bw*.68,base);x.fill()}
+ if(acqua>.02){const giu=base-vasca*.8*bh,w=.115*u*acqua;x.fillStyle=ACQUA;x.beginPath();x.moveTo(bx-w,bocca);
+  for(let i=1;i<=14;i++)x.lineTo(bx-w*(1-.25*i/14)+Math.sin(i*.9-t*22)*u*.01,bocca+(giu-bocca)*i/14);
+  for(let i=14;i>=0;i--)x.lineTo(bx+w*(1-.25*i/14)+Math.sin(i*1.1-t*24)*u*.01,bocca+(giu-bocca)*i/14);x.fill();
+  if(aperto&&spr.length<50)spr.push({X:bx,Y:giu,a:(Math.random()-.5)*2.4*u,b:-(1+Math.random()*1.5)*u})}
+ spr=spr.filter(s=>{s.X+=s.a*dt;s.Y+=s.b*dt;s.b+=6*u*dt;x.fillStyle=ACQUA;x.beginPath();x.arc(s.X,s.Y,u*.03,0,7);x.fill();return s.Y<base});
+ linea(L,INK,()=>{x.moveTo(bx-bw,base-bh);x.lineTo(bx-bw*.68,base);x.lineTo(bx+bw*.68,base);x.lineTo(bx+bw,base-bh);x.moveTo(bx-bw*1.08,base-bh);x.lineTo(bx+bw*1.08,base-bh)});
+ // rubinetto
+ const tubo=()=>{x.moveTo(cx+2.45*u,sy);x.lineTo(bx+.24*u,sy);x.quadraticCurveTo(bx,sy,bx,sy+.25*u);x.lineTo(bx,bocca)};
+ x.lineCap='butt';linea(.32*u,INK,()=>{tubo()});linea(.32*u-2*L,'#ebe1cb',()=>{x.moveTo(cx+2.45*u,sy);x.lineTo(bx+.24*u,sy);x.quadraticCurveTo(bx,sy,bx,sy+.25*u);x.lineTo(bx,bocca+2)});x.lineCap='round';
+ linea(L,INK,()=>{x.moveTo(cx+2.45*u,sy-.4*u);x.lineTo(cx+2.45*u,sy+.4*u);x.moveTo(bx+.6*u,sy-.16*u);x.lineTo(bx+.6*u,sy-.42*u)});
+ const inv=t>14&&t<APRE?.5+.5*Math.sin(t*3):0;
+ x.save();x.translate(bx+.6*u,sy-.47*u);x.scale(Math.cos(acqua*Math.PI*.42),1);linea(.13*u,inv>.5?ACQUA:INK,()=>{x.moveTo(-.36*u,0);x.lineTo(.36*u,0)});x.restore();
+ // api: dal campo (a sinistra) al barattolo e ritorno; con l'acqua aperta vanno a bere
+ if(t>8)for(const [i,a] of api.entries()){a.f=(a.f+a.v*dt)%1;const va=a.f<.5,p=va?a.f*2:2-a.f*2,e=p*p*(3-2*p);
+  const ox=cx-2.9*u-a.a*.4*u,oy=base-(.7+1.75*a.a)*u,gx=jx+(a.a-.5)*jw*.7,gy=base-jh-.3*u;
+  let X=ox+(gx-ox)*e,Y=oy+(gy-oy)*e-Math.sin(p*Math.PI)*.5*u+Math.sin(t*5+i)*.05*u;
+  if(H>W)X=Math.max(X,u*.2);
+  a.w=Math.max(0,Math.min(1,(a.w||0)+(t>APRE+1.5&&t<FINE-1.5?dt*.6:-dt*.8)));const w=a.w*a.w*(3-2*a.w);
+  const px=bx+(i<5?-1:1)*(.3+.17*(i%5))*bw,py=base-bh-.15*u;const ins=Math.min(1,(t-8)/2);
+  x.globalAlpha=ins;ape(X+(px-X)*w,Y+(py-Y)*w-Math.sin(w*Math.PI)*.4*u,(.15-.055*w)*u,w>0?(i<5?1:-1):va?1:-1,va&&t>=14&&t<APRE,t+i);x.globalAlpha=1}
+ requestAnimationFrame(giro)}
+requestAnimationFrame(giro);
+</script></body></html>

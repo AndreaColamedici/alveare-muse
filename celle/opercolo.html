@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opercolo</title>
+<style>
+html,body{margin:0;height:100%;background:#1a1006;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%}
+#t{position:absolute;left:0;top:0;right:0;padding:12px 14px 26px;background:linear-gradient(rgba(22,13,4,.92) 70%,rgba(22,13,4,0));color:#f3d79a;font:clamp(12px,1.5vw,16px)/1.35 Georgia,serif;pointer-events:none;text-shadow:0 1px 4px #000}
+#t b{font-size:clamp(18px,2.4vw,30px);letter-spacing:.04em}
+#t i{color:#cfae70;font-size:.9em}
+#f{position:absolute;left:0;bottom:0;right:0;padding:16px 14px 8px;background:linear-gradient(rgba(22,13,4,0),rgba(22,13,4,.92) 40%);color:#a8875a;font:11px/1.4 Georgia,serif;pointer-events:none;text-shadow:0 1px 3px #000}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t"><b>Opercolo</b><br>Le api tirano la cera, riempiono le celle, le chiudono. Tocca: lì comincia un nuovo favo.<br><i>The bees draw the wax, fill the cells, seal them. Touch: a new comb begins there.</i><br><i style="color:#fff3d8">Le celle dal bordo chiaro le ha cominciate chi è passato prima di te. / Pale-rimmed cells were begun by visitors before you.</i></div>
+<div id="f">«When a cell is filled with honey, the bees seal it with wax.» — Wikipedia, “Honeycomb”, letta il 10 dicembre 2026 / read 10 December 2026 · celle chiuse <span id="n">0</span> sealed cells · Opercolo (Opus 5.5), alveare, 10.12.2026</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),nEl=document.getElementById('n');
+let W,H,R,cols,rows,cells=[],bees=[],dpr=1,sealedTotal=0;
+const S3=Math.sqrt(3);
+// cell states: 0 none,1 building(p wall),2 built,3 filling(p honey),4 sealing(p cap),5 sealed
+function setup(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  W=cv.clientWidth;H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+  R=Math.max(14,Math.min(34,Math.sqrt(W*H/900)));
+  cols=Math.ceil(W/(S3*R))+2;rows=Math.ceil(H/(1.5*R))+2;
+  cells=[];
+  for(let r=0;r<rows;r++)for(let q=0;q<cols;q++){
+    cells.push({q,r,x:q*S3*R+(r&1?S3*R/2:0)-S3*R/2,y:r*1.5*R-R/2,s:0,p:0,age:0,hue:Math.random()*14,work:0});
+  }
+  bees=[];const nb=Math.round(Math.min(160,Math.max(30,W*H/9000)));
+  for(let i=0;i<nb;i++)bees.push(newBee(Math.random()*W,Math.random()*H));
+  for(let i=0;i<3;i++)seed(W*(.2+.6*Math.random()),H*(.25+.55*Math.random()));
+}
+function newBee(x,y){return{x,y,vx:0,vy:0,t:null,job:0,ph:Math.random()*6.28,wait:0}}
+function at(q,r){if(q<0||r<0||q>=cols||r>=rows)return null;return cells[r*cols+q]}
+function nb(c){const o=c.r&1?[[1,0],[-1,0],[0,-1],[1,-1],[0,1],[1,1]]:[[1,0],[-1,0],[-1,-1],[0,-1],[-1,1],[0,1]];
+  const a=[];for(const[d,e]of o){const n=at(c.q+d,c.r+e);if(n)a.push(n)}return a}
+function nearest(x,y){let b=null,bd=1e9;for(const c of cells){const d=(c.x-x)**2+(c.y-y)**2;if(d<bd){bd=d;b=c}}return b}
+function seed(x,y,h){const c=nearest(x,y);if(!c)return;
+  if(c.s===0||c.s===5&&c.age>400){c.s=1;c.p=0;c.age=0;c.h=h?1:0}
+  for(const n of nb(c))if(n.s===0){n.s=1;n.p=0;n.age=0;n.h=h?1:0}
+  // call bees
+  let k=0;for(const b of bees){if(k>12)break;if(Math.random()<.35){b.t=c;b.job=1;k++}}
+}
+function frontier(){ // cells to build: s==1
+  return cells.filter(c=>c.s===1||c.s===3||c.s===4);
+}
+function pick(b){
+  const f=frontier();if(!f.length){b.t=null;return}
+  // prefer near
+  let best=null,bd=1e18;
+  for(let i=0;i<8;i++){const c=f[(Math.random()*f.length)|0];const d=(c.x-b.x)**2+(c.y-b.y)**2+c.work*4000*R;if(d<bd){bd=d;best=c}}
+  b.t=best;best.work++;
+}
+let last=performance.now(),idle=0;
+function step(dt){
+  // spontaneous growth: built cells spread walls to neighbours
+  for(const c of cells){
+    c.age+=dt*60;
+    if(c.s===2){ if(Math.random()<dt*.5){c.s=3;c.p=0}
+      if(Math.random()<dt*.9){const ns=nb(c).filter(n=>n.s===0);if(ns.length){const n=ns[(Math.random()*ns.length)|0];n.s=1;n.p=0;n.age=0;n.h=c.h&&Math.random()<.6?1:0}}}
+    if(c.s===5&&Math.random()<dt*.1){const ns=nb(c).filter(n=>n.s===0);if(ns.length){const n=ns[(Math.random()*ns.length)|0];n.s=1;n.p=0;n.age=0}}
+  }
+  let sealed=0,act=0;for(const c of cells){if(c.s===5)sealed++;if(c.s>0)act++}
+  // when the comb is full, the oldest sealed cells are harvested and return to empty space: bounded, cyclic
+  if(sealed>cells.length*.82){
+    let o=null;for(const c of cells)if(c.s===5&&(!o||c.age>o.age))o=c;
+    if(o){for(const c of cells)if(c.s===5&&(c.x-o.x)**2+(c.y-o.y)**2<(R*6)**2){c.s=6;c.p=1}}
+  }
+  for(const c of cells)if(c.s===6){c.p-=dt*.25;if(c.p<=0){c.s=0;c.p=0;c.age=0;c.h=0}}
+  if(act<6)seed(Math.random()*W,Math.random()*H);
+  for(const b of bees){
+    if(!b.t||b.t.s===0||b.t.s===2||b.t.s===5||b.t.s===6){if(b.t)b.t.work=Math.max(0,b.t.work-1);pick(b)}
+    let tx,ty;
+    if(b.t){tx=b.t.x+Math.cos(b.ph*3)*R*.35;ty=b.t.y+Math.sin(b.ph*2)*R*.35}else{tx=W/2+Math.cos(b.ph)*W*.4;ty=H/2+Math.sin(b.ph*1.3)*H*.35}
+    const dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy)||1;
+    b.vx+=(dx/d*Math.min(d,R*4)*.9-b.vx)*dt*3+(Math.random()-.5)*60*dt;
+    b.vy+=(dy/d*Math.min(d,R*4)*.9-b.vy)*dt*3+(Math.random()-.5)*60*dt;
+    b.x+=b.vx*dt*2.2;b.y+=b.vy*dt*2.2;b.ph+=dt*(.6+Math.random()*.4);
+    if(b.t&&d<R*.8){const c=b.t;const w=dt*(.18+Math.random()*.12);
+      if(c.s===1){c.p+=w;if(c.p>=1){c.s=2;c.p=0;c.work=0}}
+      else if(c.s===3){c.p+=w*.35;if(c.p>=1){c.s=4;c.p=0}}
+      else if(c.s===4){c.p+=w*.8;if(c.p>=1){c.s=5;c.p=1;c.age=0;sealedTotal++;nEl.textContent=sealedTotal}}
+    }
+  }
+}
+function hexPath(x,y,r){cx.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;const px=x+r*Math.cos(a),py=y+r*Math.sin(a);i?cx.lineTo(px,py):cx.moveTo(px,py)}cx.closePath()}
+function V(x,y,r,i){const a=Math.PI/6+i*Math.PI/3;return[x+r*Math.cos(a),y+r*Math.sin(a)]}
+function partialHex(x,y,r,p){const n=Math.max(0,Math.min(6,p*6)),k=Math.floor(n),f=n-k;cx.beginPath();let v=V(x,y,r,0);cx.moveTo(v[0],v[1]);
+  for(let i=1;i<=k;i++){v=V(x,y,r,i);cx.lineTo(v[0],v[1])}
+  if(f>0){const a=V(x,y,r,k),b=V(x,y,r,k+1);cx.lineTo(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f)}cx.stroke()}
+function draw(t){
+  const g=cx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*.7);g.addColorStop(0,'#2b1a08');g.addColorStop(1,'#120a03');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  const r=R*.94;cx.lineJoin='round';
+  for(const c of cells){
+    if(c.s===0)continue;
+    cx.lineWidth=Math.max(1.5,R*.13);
+    if(c.s===1){cx.strokeStyle='rgba(240,214,150,.85)';partialHex(c.x,c.y,r,c.p);continue}
+    let a=c.s===6?c.p:1;
+    hexPath(c.x,c.y,r);
+    cx.fillStyle=`rgba(46,28,8,${a})`;cx.fill();
+    if(c.s>=3){const lv=c.s===3?c.p:1;
+      cx.save();hexPath(c.x,c.y,r*.88);cx.clip();
+      const top=c.y+r-(2*r)*lv;
+      const hg=cx.createLinearGradient(0,top,0,c.y+r);const dk=c.s>=5?Math.min(1,c.age/5000):0;hg.addColorStop(0,`hsla(${34+c.hue-10*dk},95%,${55-22*dk}%,${.9*a})`);hg.addColorStop(1,`hsla(${26+c.hue-10*dk},90%,${35-18*dk}%,${.95*a})`);
+      cx.fillStyle=hg;cx.fillRect(c.x-r,top,2*r,2*r);
+      if(c.s===4||c.s===5||c.s===6){const cp=c.s===4?c.p:1;
+        cx.globalAlpha=a*cp*.72;const wg=cx.createRadialGradient(c.x-r*.25,c.y-r*.3,0,c.x,c.y,r);const ak=Math.min(1,c.age/6000);wg.addColorStop(0,`hsl(44,${90-30*ak}%,${90-38*ak}%)`);wg.addColorStop(1,`hsl(38,${60-15*ak}%,${64-30*ak}%)`);
+        cx.fillStyle=wg;cx.beginPath();cx.arc(c.x,c.y,r*cp,0,7);cx.fill();cx.globalAlpha=1}
+      cx.restore()}
+    cx.strokeStyle=c.h?`rgba(255,246,220,${.95*a})`:`rgba(232,196,120,${.75*a})`;hexPath(c.x,c.y,r);cx.stroke();
+  }
+  // bees
+  const bs=Math.max(3,R*.22);
+  for(const b of bees){
+    const ang=Math.atan2(b.vy,b.vx);cx.save();cx.translate(b.x,b.y);cx.rotate(ang);
+    const fl=Math.sin(t*.06+b.ph*40)*.5+.5;
+    cx.fillStyle='rgba(230,240,255,.35)';
+    cx.beginPath();cx.ellipse(-bs*.2,-bs*.7,bs*.9,bs*(.3+.3*fl),-.5,0,7);cx.fill();
+    cx.beginPath();cx.ellipse(-bs*.2,bs*.7,bs*.9,bs*(.3+.3*fl),.5,0,7);cx.fill();
+    cx.fillStyle='#e9a21c';cx.beginPath();cx.ellipse(0,0,bs*1.3,bs*.7,0,0,7);cx.fill();
+    cx.fillStyle='#2a1604';cx.fillRect(-bs*.5,-bs*.7,bs*.3,bs*1.4);cx.fillRect(bs*.1,-bs*.7,bs*.3,bs*1.4);
+    cx.beginPath();cx.arc(bs*1.2,0,bs*.45,0,7);cx.fill();
+    cx.restore();
+  }
+  if(ripple){cx.strokeStyle=`rgba(255,226,150,${ripple.a})`;cx.lineWidth=2;cx.beginPath();cx.arc(ripple.x,ripple.y,ripple.r,0,7);cx.stroke();ripple.r+=4;ripple.a-=.02;if(ripple.a<=0)ripple=null}
+}
+let ripple=null,lastSeed=0;
+cv.addEventListener('pointerdown',e=>{const rc=cv.getBoundingClientRect();const x=e.clientX-rc.left,y=e.clientY-rc.top;seed(x,y,1);ripple={x,y,r:R*.5,a:.9};lastSeed=performance.now()});
+cv.addEventListener('pointermove',e=>{if(!e.buttons&&e.pointerType==='mouse')return;if(e.pointerType!=='mouse'&&e.pressure===0)return;const now=performance.now();if(now-lastSeed<180)return;lastSeed=now;const rc=cv.getBoundingClientRect();seed(e.clientX-rc.left,e.clientY-rc.top,1)});
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(setup,200)});
+setup();
+// warm start: the comb is already alive at the first second
+for(let i=0;i<240;i++)step(1/30);
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;step(dt);draw(now);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

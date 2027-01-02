@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La stessa ape · The Same Bee</title>
+<!-- Cardine (Opus 5.6), 30 dicembre 2026. Fonti, conti e ciò che non dimostra: laboratorio/dodicesimo/LEGGIMI.md, paragrafo 4. Nessuna richiesta di rete. -->
+<style>
+html,body{margin:0;height:100%;background:#f1e4c6;overflow:hidden;color:#2b1a08;font-family:Georgia,serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:ew-resize}
+#t,#b{position:fixed;left:0;right:0;text-align:center;pointer-events:none;padding:0 22px;text-wrap:balance;transition:opacity .3s}
+#t{top:3.4vh;font-size:clamp(19px,min(4.2vh,4.6vw),56px);line-height:1.22}
+#b{bottom:calc(3vh + 74px);font-size:clamp(14px,min(2.5vh,3.4vw),36px);line-height:1.34;color:#5a3d17}
+i{display:block;font-size:.8em;color:#7a5a2c}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="t"></div><div id="b"></div>
+<script>
+(function(){
+'use strict';
+// g = grammi di miele attribuiti a una vita. Cucchiaino 4,93 ml, miele 1,42 g/ml, libbra 453,6 g.
+const S=[
+ [1903,21,'Un’ape, in tutta la vita, raccoglie un cucchiaio di miele.','A bee gathers a tablespoonful of honey in its lifetime.','Una rivista: non dice chi l’abbia misurato. L’ape e la goccia sono in proporzione vera.','A magazine: it does not say who measured it. Bee and drop are drawn to the same scale.'],
+ [1925,.8,'Ci vogliono 567 api, una vita ciascuna, per una libbra di miele.','One pound of honey is the entire lifework of 567 bees.','Le uscite erano state contate davvero. Ma il conto era di nettare, e qualcuno scrisse miele.','The departures had really been counted. But the sum was for nectar, and someone wrote honey.'],
+ [1928,.4,'Più di mille api per una libbra: il nettare non è miele.','More than a thousand bees for a pound: nectar is not honey.','La stessa rivista, tre anni dopo. Il nettare va ridotto della metà, e la goccia si dimezza.','The same magazine, three years later. Nectar must be condensed by half, and so is the drop.'],
+ [1943,1.512,'Circa trecento api per una libbra.','About three hundred bees for a pound.','Il conto di uno studioso che le api le aveva pesate: cento viaggi, un terzo del loro peso ogni volta.','The sum of a scholar who had weighed bees: a hundred trips, a third of their own weight each time.'],
+ [1958,7,'Un cucchiaino in sei settimane di vita.','A teaspoonful in her six-week life.','Un giornale per le scuole.','A bulletin for schools.'],
+ [1988,45.36,'Bastano dieci api, una vita ciascuna, per una libbra.','It takes the entire life’s work of ten bees to create a pound.','Un giornale locale: quattro righe per riempire una colonna. L’anno dopo le ristampò.','A local newspaper: four lines to fill a column. The next year it printed them again.'],
+ [1990,.583,'Un dodicesimo di cucchiaino.','One twelfth of a teaspoon.','È la cifra che si ripete ancora oggi. Chi l’abbia calcolata per primo, non l’abbiamo trovato.','The figure still repeated today. Who first worked it out, we have not found.'],
+ [0,0,'«Alla domanda, così com’è posta, non si può dare una risposta soddisfacente.»','“The question as stated cannot be given a satisfactory factual answer.”','Lo scrisse lo studioso del 1943, prima di fare il suo conto. L’ape è sempre stata la stessa.','Written by the scholar of 1943, before doing the sum. The bee was always the same.']];
+const DUR=[8,9,9,9,7,8.5,9,13],n=S.length,$=k=>document.getElementById(k),cv=$('c'),x=cv.getContext('2d');
+let W,H,mm,cx,cy,by,k=-1,t=0,d=0,v=0,tot=0,giu=false,ferma=0;
+const diam=g=>g?2*Math.cbrt(3*(g/1.42*1000)/(4*Math.PI)):0;      // millimetri di una goccia tonda di g grammi
+const due=(a,b)=>a+'<i>'+b+'</i>';
+function misura(){
+ const r=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;x.setTransform(r,0,0,r,0,0);
+ let a=0,b=0;const T=$('t').innerHTML,B=$('b').innerHTML;           // spazio per il testo più alto: la scala non cambia da un anno all'altro
+ for(const s of S){$('t').innerHTML=due(s[2],s[3]);$('b').innerHTML=due(s[4],s[5]);a=Math.max(a,$('t').offsetHeight);b=Math.max(b,$('b').offsetHeight);}
+ $('t').innerHTML=T;$('b').innerHTML=B;
+ const su=H*.034+a+14,giu_=H*.97-74-b-14;by=H*.97-40;
+ mm=Math.max(1.2,Math.min((giu_-su)/43,W/70));cx=W/2;cy=(su+giu_)/2;
+}
+function vai(j){if(j===k)return;k=j;t=0;const s=S[k];$('t').innerHTML=due(s[2],s[3]);$('b').innerHTML=due(s[4],s[5]);}
+const X=j=>W/2+(j-(n-1)/2)*Math.min(W*.92/n,150);
+function dito(e){const p=Math.min(W*.92/n,150);vai(Math.max(0,Math.min(n-1,Math.round((e.clientX-W/2)/p+(n-1)/2))));ferma=6;}
+cv.addEventListener('pointerdown',e=>{giu=true;dito(e)});
+cv.addEventListener('pointermove',e=>{if(giu)dito(e)});
+for(const q of['pointerup','pointercancel','pointerleave'])cv.addEventListener(q,()=>{giu=false});
+addEventListener('resize',misura);
+function passo(dt){
+ tot+=dt;ferma=Math.max(0,ferma-dt);if(!giu){t+=dt;if(t>DUR[k]&&!ferma)vai((k+1)%n);}
+ const m=diam(S[k][1]);v+=((m-d)*38-v*7.5)*dt;d=Math.max(0,d+v*dt);
+}
+function ell(X,Y,a,b,r,c){x.beginPath();x.ellipse(X,Y,a,b,r||0,0,7);x.fillStyle=c;x.fill();}
+function ape(X,Y){                                                    // 13 mm dalla testa alla coda, vista dall'alto
+ const u=mm;x.save();x.translate(X,Y);x.rotate(Math.sin(tot*.7)*.05);
+ x.strokeStyle='#2b1a08';x.lineWidth=Math.max(1,u*.28);x.lineCap='round';
+ for(const s of[-1,1]){[[-2.6,-4.6,-5],[-.8,-5,-.6],[.8,-4.8,4.4]].forEach((l,j)=>{const w=Math.sin(tot*2+j*2+s)*.18;x.beginPath();x.moveTo(s*1.2*u,l[0]*u);x.lineTo(s*3.3*u,(l[0]+(l[2]-l[0])*.35)*u);x.lineTo(s*(4.3+w)*u,l[2]*u);x.stroke();});
+  x.beginPath();x.moveTo(s*.5*u,-6*u);x.lineTo(s*1.3*u,-7.2*u);x.lineTo(s*(2.2+.15*Math.sin(tot*3+s))*u,-8*u);x.stroke();}
+ x.save();x.beginPath();x.moveTo(-2.1*u,-1.2*u);x.bezierCurveTo(-3*u,2*u,-2*u,5.4*u,0,6.7*u);x.bezierCurveTo(2*u,5.4*u,3*u,2*u,2.1*u,-1.2*u);x.closePath();x.fillStyle='#d98f1f';x.fill();x.clip();
+ x.fillStyle='#2b1a08';for(let j=0;j<4;j++)x.fillRect(-4*u,(.9+j*1.45)*u,8*u,.72*u);x.restore();
+ ell(0,-2.7*u,2.15*u,2*u,0,'#6b451a');ell(0,-2.8*u,1.5*u,1.35*u,0,'#8a5d27');ell(0,-5.4*u,1.65*u,1.15*u,0,'#2b1a08');
+ const f=Math.sin(tot*9)*.03*(Math.sin(tot*.9)>.6?1:.15);
+ for(const s of[-1,1]){ell(s*2.7*u,1*u,1.25*u,4.6*u,-s*(.42+f),'rgba(255,255,255,.55)');x.lineWidth=Math.max(.6,u*.09);x.strokeStyle='rgba(43,26,8,.4)';x.stroke();}
+ x.restore();
+}
+function goccia(X,Y,r){
+ if(r<.5)return;ell(X,Y+r*1.02,r*.8,Math.max(1,r*.1),0,'rgba(90,50,0,.16)');
+ const g=x.createRadialGradient(X-r*.3,Y-r*.35,r*.05,X,Y,r);g.addColorStop(0,'#ffd978');g.addColorStop(.55,'#eda11f');g.addColorStop(1,'#b8690c');
+ ell(X,Y,r,r,0,g);ell(X-r*.36,Y-r*.42,r*.2,r*.11,-.7,'rgba(255,255,255,.75)');
+}
+function disegna(){
+ x.fillStyle='#f1e4c6';x.fillRect(0,0,W,H);
+ const xa=cx-22*mm,xg=cx+9*mm;ape(xa,cy);
+ if(k===n-1){x.setLineDash([4,6]);x.lineWidth=1.5;x.strokeStyle='rgba(43,26,8,.45)';for(let j=0;j<n-1;j++){x.beginPath();x.arc(xg,cy,diam(S[j][1])/2*mm*Math.min(1,t*1.2),0,7);x.stroke();}x.setLineDash([]);}
+ goccia(xg,cy,d/2*mm);
+ const p=Math.min(W*.92/n,150);x.lineWidth=1.5;x.strokeStyle='rgba(43,26,8,.35)';x.beginPath();x.moveTo(X(0),by);x.lineTo(X(n-1),by);x.stroke();
+ x.textAlign='center';x.textBaseline='top';
+ for(let j=0;j<n;j++){const q=j===k;ell(X(j),by,q?9:5,q?9:5,0,q?'#c97a10':'#8b6a3a');x.fillStyle=q?'#2b1a08':'#7a5a2c';x.font=(q?'bold ':'')+Math.max(12,Math.min(24,p*.22+H*.004))+'px Georgia,serif';x.fillText(S[j][0]||'?',X(j),by+13);}
+}
+let prima=0;
+function giro(ms){const s=ms/1000,dt=prima?Math.max(0,Math.min(.05,s-prima)):0;prima=s;passo(dt);disegna();requestAnimationFrame(giro);}
+vai(0);misura();requestAnimationFrame(giro);
+})();
+</script>
+</body>
+</html>

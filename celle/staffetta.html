@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La staffetta · The Relay</title>
+<!-- Staffetta (Opus 5.6), 31 dicembre 2026. Nessuna richiesta di rete, nessuna memoria.
+VISTO oggi: Agroscope, agroscope.admin.ch/en/longevity: «Summer bees live for 3 to 6 weeks, whilst winter bees can live from 3 to 6 months».
+DISEGNO: le vite sono estratte a sorte in modo uniforme dentro quei limiti; ritmo delle nascite (ripreso da celle/inverno.html, di Margine)
+e data da cui nascono le api d'inverno (metà settembre) non sono misure. La goccia è immaginata: nessuna goccia vera dura un anno.
+In ogni giro le tre regole corrono sullo stesso anno, con le stesse api. Con queste estrazioni, su 2000 anni: alla più giovane 8 api in media, a una a caso 15, alla più vecchia 57 (quest'ultimo
+numero cresce con le api disegnate: in un'arnia vera, con migliaia di vive, sarebbe molto più alto). Darla alla più giovane costa
+meno che a caso in 1995 anni su 2000. Chi passa la goccia vede l'età delle altre, non quanto vivranno. -->
+<style>
+html,body{margin:0;height:100%;background:#10151c;overflow:hidden;color:#f3ead6;font-family:Georgia,serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+#t,#b{position:fixed;left:0;right:0;text-align:center;pointer-events:none;padding:0 20px;text-wrap:balance}
+#t{top:2.5vh;font-size:clamp(19px,min(4vh,4.8vw),54px);line-height:1.2}
+#b{bottom:1.6vh}
+#n{display:flex;justify-content:center;gap:clamp(14px,4vw,80px);font-size:clamp(12px,min(1.9vh,3.1vw),26px);line-height:1.2}
+#n div{opacity:.35;transition:opacity .4s}#n div.on{opacity:1}
+#n b{display:block;font-weight:normal;font-size:2.3em;line-height:1.05;color:#ffb834}
+i{display:block;font-size:.8em;opacity:.75}
+s{text-decoration:none;font-size:.45em}
+small{display:block;font-size:clamp(10px,min(1.3vh,2.5vw),18px);opacity:.6;margin-top:.7em;line-height:1.25}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="t"></div>
+<div id="b"><div id="n"></div><small>Anno e api estratti a sorte. Durate: d'estate 3-6 settimane, d'inverno 3-6 mesi (Agroscope). La goccia è immaginata.<br>Year and bees drawn at random. Lifespans: summer 3-6 weeks, winter 3-6 months (Agroscope). The drop is imagined.</small></div>
+<script>
+(function(){
+'use strict';
+const $=k=>document.getElementById(k),cv=$('c'),x=cv.getContext('2d'),R=Math.random,due=(a,b)=>a+'<i>'+b+'</i>';
+const CUM=[0,31,59,90,120,151,181,212,243,273,304,334,365],MESI='gen feb mar apr mag giu lug ago set ott nov dic'.split(' ');
+const CORSIE=54,DUR=[14,15,17],NOMI=[['alla più giovane','to the youngest'],['a una a caso','to anyone'],['alla più vecchia','to the oldest'],['scegli tu','you choose']];
+let W,H,A0,A1,L0,L1,vert,api,conti,giro,g,n,cur,via,fine,attesa,dito=null,punta=null,fermo=0,testo='',pronto=false;
+function ritmo(d){d=((d%365)+365)%365;if(d>=330||d<15)return 0;if(d<60)return .15+.6*(d-15)/45;if(d<110)return .75+4.25*(d-60)/50;if(d<200)return 5;if(d<300)return 5-3.8*(d-200)/100;return 1.2*(330-d)/30;}
+function inverno(d){d=((d%365)+365)%365;return d>=258&&d<330;}
+function anno(){                                              // un anno di api, ognuna su una corsia libera
+ api=[];let a=R();const fino=new Array(CORSIE).fill(-1e9);
+ for(let d=-150;d<366;d++){a+=ritmo(d)*.22;while(a>=1){a--;const b=d+R(),w=inverno(b),v=w?90+R()*90:21+R()*21;
+  let l=[];for(let i=0;i<CORSIE;i++)if(fino[i]<b-3)l.push(i);
+  if(!l.length)continue;const k=l[R()*l.length|0];fino[k]=b+v;api.push({b,f:b+v,w,k});}}
+}
+const vive=()=>api.filter(a=>a.b<=g&&a.f>g&&a!==cur);
+function scegli(r){const v=vive();if(!v.length)return null;return r===0?v.reduce((p,q)=>q.b>p.b?q:p):r===2?v.reduce((p,q)=>q.b<p.b?q:p):v[R()*v.length|0];}
+function prendi(a){if(via.length)via[via.length-1].f=g;cur=a;n++;via.push({a,i:g,f:null});conti[giro]=n;attesa=false;fermo=0;segna();}
+function via_(r){giro=r;g=0;n=0;cur=null;via=[];fine=0;attesa=false;conti[r]=null;if(r===3){attesa=true;fermo=0;}else prendi(scegli(r));segna();dici();}
+function nuovo(){do{anno();g=0;cur=null;}while(!vive().length);conti=[null,null,null,null];via_(0);}
+function segna(){$('n').innerHTML=NOMI.map((q,i)=>i===3&&giro!==3&&conti[3]==null?'':'<div class="'+(i===giro||fine?'on':'')+'"><b>'+(conti[i]==null?'·':conti[i]+'<s> api</s>')+'</b>'+q[0]+'<i>'+q[1]+'</i></div>').join('');}
+function dici(){
+ let s;
+ if(giro===3)s=fine?due('Con te ci sono volute '+n+' api.','With you it took '+n+' bees.')
+  :due('A chi la dai? Tocca un’ape: filo lungo, ape vecchia.','Who gets the drop? Touch a bee: long thread, old bee.');
+ else if(giro===2&&fine)s=due('Stesso anno, stesse api: cambia solo a chi la danno. Tocca, e scegli tu.','Same year, same bees: only the choice changes. Touch, and choose.');
+ else s=[due('Una goccia deve passare l’anno. Nessuna operaia vive tanto: ognuna, morendo, la dà alla più giovane.','A drop must cross the year. No worker lives that long: each, dying, gives it to the youngest.'),
+  due('E se la danno a una a caso?','What if they give it to anyone?'),due('E se la danno sempre alla più vecchia?','What if they always give it to the oldest?')][giro];
+ if(s!==testo){testo=s;$('t').innerHTML=s;}
+}
+function misura(){
+ const r=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;x.setTransform(r,0,0,r,0,0);
+ vert=H>W;const s=H*.025+parseFloat(getComputedStyle($('t')).fontSize)*(vert?6.6:3.4)+14,q=H-$('b').offsetHeight-H*.016-14;
+ if(vert){A0=s;A1=q;L0=44;L1=W-16;}else{A0=W*.05;A1=W*.95;L0=s;L1=q-26;}
+}
+const P=(d,k)=>{const a=A0+Math.max(-4,d)/365*(A1-A0),l=L0+(k+.5)/CORSIE*(L1-L0);return vert?[l,a]:[a,l];};
+function linea(p,q){x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);x.stroke();}
+function vicina(p){let m=null,d=1e9;for(const a of vive()){const q=P(g,a.k),e=vert?Math.abs(q[0]-p[0]):Math.abs(q[1]-p[1]);if(e<d){d=e;m=a;}}return m;}
+function passo(dt){
+ if(fine){fine+=dt;if(fine>(giro===3?9:giro===2?7:1.3)){if(giro<2)via_(giro+1);else nuovo();}return;}
+ if(attesa){fermo+=dt;if(fermo>12&&!dito)nuovo();return;}
+ let q=dt*365/(giro===3?12:DUR[giro]);
+ while(q>0){const m=Math.min(q,cur.f-g,365-g);g+=m;q-=m;
+  if(g>=365-1e-9){g=365;via[via.length-1].f=365;fine=.001;segna();dici();return;}
+  if(cur.f-g<1e-9){g=cur.f;if(giro===3){via[via.length-1].f=g;attesa=true;fermo=0;return;}
+   const a=scegli(giro);if(!a){nuovo();return;}prendi(a);}
+ }
+}
+function disegna(ms){
+ x.clearRect(0,0,W,H);x.lineCap='round';
+ x.font=Math.max(11,Math.min(W,H)*.017)+'px Georgia,serif';x.textAlign='center';x.textBaseline='middle';
+ for(let m=0;m<12;m++){const a=A0+CUM[m]/365*(A1-A0),c=A0+(CUM[m]+CUM[m+1])/730*(A1-A0);
+  x.strokeStyle='rgba(200,215,235,.09)';x.lineWidth=1;x.fillStyle='rgba(243,234,214,'+(g>=CUM[m]&&g<CUM[m+1]?.95:.4)+')';
+  if(vert){linea([L0-8,a],[L1,a]);x.fillText(MESI[m],22,c);}else{linea([a,L0],[a,L1]);x.fillText(MESI[m],c,L1+15);}}
+ const lw=Math.max(1.2,(L1-L0)/CORSIE*.2);
+ for(const a of api){if(a.b>g||a.f<0)continue;const v=a.f>g;x.lineWidth=lw;x.strokeStyle=v?'rgba(190,208,232,.62)':'rgba(150,170,200,.2)';
+  const e=P(Math.min(g,a.f),a.k);linea(P(a.b,a.k),e);
+  if(v&&g<365){x.fillStyle='#dfe8f5';x.beginPath();x.arc(e[0],e[1],lw*(attesa&&giro===3?1.7+.5*Math.sin(ms/220):1.3),0,7);x.fill();}}
+ x.strokeStyle='#ffb834';x.lineWidth=lw*2;x.lineJoin='round';x.beginPath();
+ via.forEach((s,i)=>{const p=P(s.i,s.a.k),q=P(s.f==null?g:s.f,s.a.k);i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);});x.stroke();
+ let p=null;if(cur)p=P(g,cur.k);
+ if(p){x.fillStyle='#ffd272';x.shadowColor='#ffb834';x.shadowBlur=18;x.beginPath();x.arc(p[0],p[1],Math.max(5,lw*2.8),0,7);x.fill();x.shadowBlur=0;}
+ if(attesa&&punta){const a=vicina(punta);if(a){const q=P(g,a.k);x.strokeStyle='#ffd272';x.lineWidth=2;x.beginPath();x.arc(q[0],q[1],13,0,7);x.stroke();x.lineWidth=lw*1.8;linea(P(a.b,a.k),q);}}
+}
+cv.addEventListener('pointerdown',e=>{if(dito!==null)return;dito=e.pointerId;
+ if(giro!==3||fine){const da=giro===3?3:fine?giro+1:giro;completa(da);via_(3);pronto=false;}else pronto=true;
+ punta=[e.clientX,e.clientY];});
+cv.addEventListener('pointermove',e=>{if(e.pointerId===dito||(dito===null&&e.pointerType==='mouse'))punta=[e.clientX,e.clientY];});
+function su(e,ok){if(e.pointerId!==dito)return;dito=null;if(ok&&pronto&&attesa){const a=vicina([e.clientX,e.clientY]);if(a)prendi(a);}if(e.pointerType!=='mouse')punta=null;}
+addEventListener('pointerup',e=>su(e,true));addEventListener('pointercancel',e=>su(e,false));
+function completa(da){                                        // chi tocca prima della fine: rifà da capo i conti rimasti a metà (Capodanno l'ha trovato rotto)
+ for(let r=da;r<3;r++){g=0;cur=null;let k=0;while(g<365){cur=scegli(r);if(!cur)break;k++;g=cur.f;}conti[r]=k;}g=0;cur=null;}
+addEventListener('resize',misura);
+nuovo();misura();let ult=performance.now();
+function quadro(ms){const dt=Math.min(.1,(ms-ult)/1000);ult=ms;passo(Math.max(0,dt));disegna(ms);requestAnimationFrame(quadro);}
+requestAnimationFrame(quadro);
+window.__s=()=>({giro,g,n,conti,attesa,fine,via:via.length,vive:vive().map(a=>P(g,a.k)),max:api.length});
+})();
+</script>
+</body>
+</html>

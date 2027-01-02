@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Di mano in mano · Hand to Hand</title>
+<!-- Passamano (Opus 5.6), 1 gennaio 2027. Nessuna richiesta di rete, nessuna memoria.
+Il conto: chi ha 10 anni tiene la mano di chi ne ha 70; fra un passaggio e l'altro corrono 60 anni. La persona numero k aveva dieci anni 60*k anni fa.
+E' una catena possibile, non una genealogia ne' una catena documentata. Settant'anni non e' un'eta' da moderni: fra i cacciatori-raccoglitori
+studiati l'eta' piu' frequente di morte degli adulti e' intorno ai sette decenni (Gurven e Kaplan 2007, Population and Development Review 33).
+Per i primi Homo sapiens e' un'ipotesi: nessuno l'ha misurato.
+Date: Augusto regna dal 27 a.C. al 14 d.C. Otzi: 3350-3110 a.C. circa. Mano in negativo di Liang Metanduno (Muna, Sulawesi): almeno 67.800 anni
+(Nature, gennaio 2026; letto nel comunicato della Griffith University, non nell'articolo). Jebel Irhoud, Marocco: 315.000 +- 34.000 anni (Richter e altri, Nature 2017); che siano Homo sapiens e' discusso.
+Refolo (Sonnet 5.6) ha corretto Tiberio in Augusto, le due frasi sulle eta' e l'inglese. -->
+<style>
+html,body{margin:0;height:100%;background:#4a1a12;overflow:hidden;color:#f6e6cf;font-family:Georgia,serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+#t,#b{position:fixed;pointer-events:none;box-sizing:border-box;text-wrap:balance}
+#n{font-size:2.3em;line-height:1;color:#ffc94d;font-variant-numeric:tabular-nums}
+#q{font-size:.72em;margin:.25em 0 1em;opacity:.85}
+#s{transition:opacity .45s;line-height:1.24}
+i{display:block;font-size:.78em;opacity:.8;margin-top:.3em}
+#b{font-size:clamp(11.5px,min(1.75vh,2.9vw),24px);line-height:1.3;opacity:.85}
+#b i{margin-top:.1em;font-size:.92em}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t"><div id="n"></div><div id="q"></div><div id="s"></div></div>
+<div id="b">Una catena possibile, non documentata: un passaggio ogni sessant’anni. Tocca una persona.<i>A possible chain, not a documented one: one handover every sixty years. Touch someone.</i></div>
+<script>
+(function(){
+'use strict';
+const $=k=>document.getElementById(k),cv=$('c'),x=cv.getContext('2d'),N=5250,G=2.3;
+const due=(a,b)=>a+'<i>'+b+'</i>';
+// quante persone, quanti secondi per arrivarci, quanti per leggere, che cosa si dice
+const T=[
+ [1,0,5.5,due('Una bambina di dieci anni dà la mano a una persona di settanta.','A ten-year-old girl takes the hand of someone who is seventy.')],
+ [6,3,5,due('A dieci anni, quella persona aveva dato la mano a un’altra di settanta. E così via.','At ten, that person had taken the hand of another seventy-year-old. And so on.')],
+ [34,3,5,due('Siamo al tempo di Augusto, imperatore di Roma.','This is the time of Augustus, emperor of Rome.')],
+ [88,2.5,5,due('Siamo al tempo di Ötzi, l’uomo dei ghiacci.','This is the time of Ötzi, the Iceman.')],
+ [1130,4,7,due('La più antica mano dipinta che si conosca, su una parete in Indonesia, ha almeno questa età.','The oldest painted hand we know of, on a cave wall in Indonesia, is at least this old.')],
+ [N,4.5,6,due('Hanno circa questa età i più antichi resti attribuiti alla nostra specie, in Marocco.','The oldest remains attributed to our species, in Morocco, are about this old.')],
+ [N,0,7,due('Ci stanno tutte su questo schermo. E a ognuna sono bastate due mani.','They all fit on this screen. And for each of them, two hands were enough.')]];
+const P=[];{let a=-Math.PI/2;const r0=1.5;for(let k=0;k<=N;k++){const r=r0+G*(a+Math.PI/2)/(2*Math.PI);P.push({x:Math.cos(a)*r,y:Math.sin(a)*r,a,r,h:k?.9+.2*((k*7919)%97)/97:.68,g:(k*31)%5<2});a+=1/r;}}
+const TAPPE=[34,88,1130,N];
+let gonne=[],piega=1,W,H,CX,CY,RR,i=0,t=0,n=1,luce=null,tocco=-1,ferma=0,dito=null,detto='',attesa=0,prossimo='';
+const mig=(v,l)=>v.toLocaleString(l||'it-IT',{useGrouping:'always'});
+function scrivi(s,subito){if(s===prossimo)return;prossimo=s;if(subito){$('s').innerHTML=s;$('s').style.opacity=1;attesa=0;}else{$('s').style.opacity=0;attesa=.45;}}
+function misura(){
+ const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0);
+ const e=$('t').style,b=$('b').style;
+ if(W>H*1.15){RR=Math.min(H*.485,W*.3);CX=W-RR-H*.02;CY=H/2;const w=CX-RR-W*.035;
+  e.left=b.left=W*.03+'px';e.width=b.width=w*.97+'px';e.top=H*.14+'px';b.bottom=H*.05+'px';e.textAlign=b.textAlign='left';e.fontSize=Math.max(14,Math.min(w*.075,H*.055))+'px';}
+ else{e.left=b.left='5%';e.width=b.width='90%';e.top='2.5vh';b.bottom='1.5vh';e.textAlign=b.textAlign='center';e.fontSize=Math.max(14,Math.min(W*.047,H*.027))+'px';
+  const s=$('s').innerHTML;let m=0;for(const q of T){$('s').innerHTML=q[3];m=Math.max(m,$('t').offsetHeight);}$('s').innerHTML=s;
+  const y0=H*.025+m+8,y1=H-$('b').offsetHeight-H*.015-8;RR=Math.min(W*.49,(y1-y0)/2);CX=W/2;CY=(y0+y1)/2;}
+}
+function vista(){                                              // da vicino guarda la bambina, poi tutta la spirale
+ const m=Math.max(0,Math.min(1,(n-1)/5)),R=1.35+(P[Math.min(N,Math.ceil(n))].r+1.25-1.35)*m,vx=(P[0].x+P[1].x)/2,vy=(P[0].y+P[1].y)/2;
+ return {u:RR/R,x:vx*(1-m),y:vy*(1-m)};}
+function figura(k,u,vivo){                                     // piedi verso il centro; le mani a meta' fra due vicine
+ const p=P[k],an0=-Math.PI/2+(p.a+Math.PI/2)*piega,c=Math.cos(an0),s=Math.sin(an0),A=(t,o)=>[(p.x-s*t+c*o)*u,(p.y+c*t+s*o)*u],h=p.h,S=-.72,sp=S+1.02*h,w=.13*h;
+ const M=j=>{const q=P[j],e=S+.62;return [((p.x+q.x)/2+c*e*.5+Math.cos(-Math.PI/2+(q.a+Math.PI/2)*piega)*e*.5)*u,((p.y+q.y)/2+s*e*.5+Math.sin(-Math.PI/2+(q.a+Math.PI/2)*piega)*e*.5)*u];};
+ const L=(...v)=>{x.moveTo(v[0][0],v[0][1]);for(let j=1;j<v.length;j++)x.lineTo(v[j][0],v[j][1]);};
+ const an=S+.5*h;
+ if(k)L(A(-w,sp),M(k-1));else L(A(-w,sp),A(-.3,an));
+ if(k<vivo)L(A(w,sp),M(k+1));else L(A(w,sp),A(.3,an));
+ if(u>9){L(A(-w,sp),A(w,sp));L(A(0,sp),A(0,an));L(A(0,an),A(-.15*h,S));L(A(0,an),A(.15*h,S));if(p.g)gonne.push([A(0,an+.1*h),A(-.24*h,S+.24*h),A(.24*h,S+.24*h)]);}
+ else L(A(0,sp),A(0,S));
+ return A(0,sp+.2*h);}
+function gruppo(da,a,u,vivo,col){
+ x.strokeStyle=x.fillStyle=col;x.lineWidth=Math.max(.55,u*.1);x.lineCap=x.lineJoin='round';
+ x.beginPath();const teste=[];gonne=[];for(let k=da;k<=a;k++)teste.push([figura(k,u,vivo),P[k].h]);x.stroke();
+ if(gonne.length){x.beginPath();for(const q of gonne){x.moveTo(q[0][0],q[0][1]);x.lineTo(q[1][0],q[1][1]);x.lineTo(q[2][0],q[2][1]);x.closePath();}x.fill();x.stroke();}
+ x.beginPath();for(const [q,h] of teste){const r=Math.max(.7,u*.16*h);x.moveTo(q[0]+r,q[1]);x.arc(q[0],q[1],r,0,7);}x.fill();}
+function scena(u,da,a,vivo){
+ gruppo(da,a,u,vivo,'#f0d9ba');
+ const oro=[0].concat(TAPPE);if(tocco>=0)oro.push(tocco);
+ for(const k of oro)if(k>=da&&k<=a){gruppo(k,k,u,vivo,'#ffc94d');if(u<12){x.beginPath();x.arc(P[k].x*u,P[k].y*u,Math.max(3,RR*.0085),0,7);x.fill();}}
+ if(luce!==null){const k=Math.round(luce);if(k>=da&&k<=a){const p=P[k],r=Math.max(7,u*1.1),g=x.createRadialGradient(p.x*u,p.y*u,0,p.x*u,p.y*u,r);g.addColorStop(0,'rgba(255,225,130,.95)');g.addColorStop(1,'rgba(255,201,77,0)');x.fillStyle=g;x.beginPath();x.arc(p.x*u,p.y*u,r,0,7);x.fill();}}
+}
+function disegna(){
+ const g=x.createRadialGradient(CX,CY,0,CX,CY,Math.max(W,H)*.75);g.addColorStop(0,'#7a2d1c');g.addColorStop(1,'#3b140e');x.fillStyle=g;x.fillRect(0,0,W,H);
+ const v=vista(),vivo=Math.floor(n);piega=.2+.8*Math.max(0,Math.min(1,(n-1)/5));
+ x.save();x.translate(CX-v.x*v.u,CY-v.y*v.u);scena(v.u,0,vivo,vivo);x.restore();
+ if(tocco>=0&&ferma>0&&v.u<32){                                // la lente: la persona toccata, diritta, con le sue due vicine
+  const p=P[tocco],L=Math.min(W,H)*.16,u=L/1.75,fx=CX+(p.x-v.x)*v.u,fy=CY+(p.y-v.y)*v.u;
+  let lx=Math.max(Math.max(6,CX-RR)+L,Math.min(W-L-6,fx)),ly=fy-L*1.5;if(ly<L+6)ly=fy+L*1.5;
+  x.strokeStyle='#ffc94d';x.lineWidth=1.5;x.beginPath();x.moveTo(fx,fy);x.lineTo(lx,ly);x.stroke();
+  x.save();x.beginPath();x.arc(lx,ly,L,0,7);x.fillStyle='#57200f';x.fill();x.save();x.clip();
+  x.translate(lx,ly);x.rotate(-Math.PI/2-p.a);x.translate(-p.x*u,-p.y*u);scena(u,Math.max(0,tocco-3),Math.min(vivo,tocco+3),vivo);x.restore();
+  x.beginPath();x.arc(lx,ly,L,0,7);x.strokeStyle='#ffc94d';x.lineWidth=2.5;x.stroke();x.restore();}
+}
+function numeri(){
+ const k=tocco>=0&&ferma>0?tocco:Math.floor(n),a=60*k,y=2027-a,chi=tocco>=0&&ferma>0;
+ const it=k<1?'la bambina di oggi':y>0?'aveva dieci anni nel '+y:y>-10000?'aveva dieci anni nel '+mig(1-y)+' a.C.':'aveva dieci anni '+mig(a)+' anni fa';
+ const en=k<1?'today’s child':y>0?'was ten in '+y:y>-10000?'was ten in '+mig(1-y,'en-US')+' BC':'was ten '+mig(a,'en-US')+' years ago';
+ const s=k+'|'+chi;if(s===detto)return;detto=s;
+ $('n').textContent=(chi&&k?'n. ':'')+mig(k);$('q').innerHTML=due(chi||k<1?it:(k===1?'persona prima di lei':'persone prima di lei')+' · l’ultima '+it,chi||k<1?en:(k===1?'person':'people')+' before her · the last '+en);}
+const LT=due('La sua stretta passa di mano in mano, fino alla bambina.','The squeeze of that hand travels from hand to hand, down to the child.');
+function passo(dt){
+ if(attesa>0){attesa-=dt;if(attesa<=0){$('s').innerHTML=prossimo;$('s').style.opacity=1;}}
+ if(ferma>0){if(!dito)ferma-=dt;if(luce!==null){luce-=dt*Math.max(3,tocco/2.6);if(luce<=0)luce=null;}
+  scrivi(LT);if(ferma<=0){tocco=-1;luce=null;}return;}
+ t+=dt;const q=T[i],da=i?T[i-1][0]:1;
+ if(t<q[1]){const f=t/q[1],e=f*f*(3-2*f);n=da*Math.pow(q[0]/da,e);}else n=q[0];
+ if(t>=q[1]-.45)scrivi(q[3]);else if(i>1)scrivi('');
+ if(t>q[1]+q[2]){t=0;i=(i+1)%T.length;if(!i)n=1;}
+}
+function prendi(e){
+ const v=vista(),X=(e.clientX-CX)/v.u+v.x,Y=(e.clientY-CY)/v.u+v.y;let m=1e9,b=-1;
+ for(let k=0;k<=Math.floor(n);k++){const d=(P[k].x-X)**2+(P[k].y-Y)**2;if(d<m){m=d;b=k;}}
+ if(Math.sqrt(m)*v.u>Math.max(40,v.u*1.2))return;
+ if(b!==tocco||luce===null){tocco=b;luce=b;}ferma=5;}
+cv.addEventListener('pointerdown',e=>{if(dito===null){dito=e.pointerId+1;prendi(e);}});
+cv.addEventListener('pointermove',e=>{if(dito===e.pointerId+1)prendi(e);});
+for(const k of['pointerup','pointercancel','pointerleave'])cv.addEventListener(k,e=>{if(dito===e.pointerId+1)dito=null;});
+addEventListener('resize',misura);
+scrivi(T[0][3],true);numeri();misura();
+let prima=performance.now();
+(function gira(o){let dt=Math.min(1,Math.max(0,(o-prima)/1000));prima=o;for(;dt>0;dt-=.05)passo(Math.min(.05,dt));numeri();disegna();requestAnimationFrame(gira);})(prima);
+if(location.hash==='#prova')window.prova={vai(s){for(let q=0;q<s;q+=.05)passo(.05);},stato:()=>({i,t,n,tocco,ferma,luce,dito,CX,CY,RR})};
+})();
+</script>
+</body>
+</html>

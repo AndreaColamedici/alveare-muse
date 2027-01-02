@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>I voli di orientamento · Orientation flights</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0907;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#f3e2b8}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  #cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 12px;background:linear-gradient(transparent,rgba(11,9,7,.93) 38%);pointer-events:none;font-size:clamp(12px,1.6vw,19px);line-height:1.35}
+  #cap .en{color:#c9b48a;font-style:italic}
+  #tit{position:fixed;left:16px;top:12px;pointer-events:none;font-size:clamp(15px,2.2vw,28px);letter-spacing:.02em}
+  #tit small{display:block;font-size:.55em;color:#c9b48a;font-style:italic}
+  #fonte{position:fixed;right:16px;top:14px;pointer-events:none;font-size:clamp(10px,1vw,13px);color:#c9b48a;text-align:right;max-width:46vw}
+  #top{position:fixed;left:0;right:0;top:0;height:96px;background:linear-gradient(rgba(11,9,7,.92) 45%,transparent);pointer-events:none}
+  @media (max-width:600px){#fonte{left:16px;right:auto;top:58px;text-align:left;max-width:none}#top{height:118px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top"></div>
+<div id="tit">I voli di orientamento<small>Orientation flights</small></div>
+<div id="fonte">Capaldi, Smith, Osborne, Fahrbach, Farris,<br>Reynolds, Edwards, Martin, Robinson, Poppy, Riley,<br>Nature 403 (2000) 537–540 · radar armonico.<br>Tempo accelerato, spazio schematico ·<br>time sped up, space schematic</div>
+<div id="cap"><div id="it"></div><div class="en" id="en"></div></div>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+var itEl=document.getElementById('it'),enEl=document.getElementById('en');
+var W,H,DPR,HX,HY,S;
+var FRASI=[
+ ["Prima di diventare bottinatrici, verso le tre settimane di vita, le api giovani fanno voli ripetuti attorno all'alveare.",
+  "Before becoming foragers, at about three weeks of age, young bees take repeated flights around the hive."],
+ ["Si chiamano voli di orientamento: escono, girano, tornano. Sono difficili da seguire a occhio, perché l'ape sparisce presto.",
+  "They are called orientation flights: out, around, back. They are hard to follow by eye, because the bee is soon out of sight."],
+ ["Con un trasponditore sul dorso e un radar armonico, si è visto che ogni volo resta di solito in un settore stretto attorno all'alveare.",
+  "With a transponder on the back and harmonic radar, each flight turned out to stay, typically, in a narrow sector around the hive."],
+ ["Volo dopo volo la durata resta più o meno la stessa. Ma l'ape vola più veloce, e allora copre più spazio.",
+  "Flight after flight the duration stays about the same. But the bee flies faster, so she covers more ground."],
+ ["Il cambiamento segue il numero di voli già fatti, non l'età: chi ha volato di più va più lontano.",
+  "The change follows the number of earlier flights, not age: the one who has flown more goes further."],
+ ["Così, pezzo per pezzo, vede la casa e il paesaggio da punti diversi. Imparare dov'è casa è imparare da dove la si guarda.",
+  "So, piece by piece, she sees home and landscape from different places. Learning where home is means learning where it is seen from."],
+ ["La mano, qui, è un punto del paesaggio: le prossime ad uscire voleranno dalla sua parte.",
+  "Your hand, here, is a point in the landscape: the next bees out will fly towards it."]
+];
+var fi=0,ft=0;
+function frase(){itEl.textContent=FRASI[fi][0];enEl.textContent=FRASI[fi][1];}
+frase();
+
+var marks=[],bees=[],trails=[];
+var hand=null,handT=0,auto=0;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  HX=W*0.5;HY=H*0.56;S=Math.min(W,H);
+  marks=[];var rnd=mulberry(7);
+  for(var i=0;i<70;i++){var a=rnd()*Math.PI*2,r=S*(0.08+rnd()*0.75);
+    marks.push({x:HX+Math.cos(a)*r*1.3,y:HY+Math.sin(a)*r*0.8,k:rnd()<0.18?1:0,s:0.6+rnd()*1.6});}
+}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+addEventListener('resize',resize);resize();
+
+var T=7.0; // durata di ogni volo, uguale per tutti i voli (secondi di schermo)
+var MAXV=7;
+function nuova(){return {n:0,t:-Math.random()*4,th:0,R:0,side:Math.random()<.5?-1:1,path:[],forager:false,fx:0,fy:0};}
+for(var i=0;i<7;i++){var b=nuova();b.n=i%5;b.t=-i*1.1;bees.push(b);}
+
+function dirScelta(){
+  if(hand&&handT>0) return Math.atan2(hand.y-HY,hand.x-HX);
+  return auto+(Math.random()-.5)*2.2;
+}
+function parti(b){
+  b.th=dirScelta();
+  b.R=S*(0.07+0.075*b.n); // stesso tempo, più veloce: più lontano
+  b.path=[];b.t=0;
+}
+for(var j=0;j<bees.length;j++){parti(bees[j]);bees[j].t=-j*1.0;}
+
+function pos(b,u){
+  var hw=0.22+0.05*Math.sin(b.n*1.7); // settore stretto
+  var r=b.R*Math.pow(Math.sin(Math.PI*u),0.8);
+  var a=b.th+b.side*hw*Math.sin(2*Math.PI*u)+0.025*Math.sin(u*22+b.n);
+  // vicino alla porta: piccoli archi davanti all'alveare
+  var near=Math.max(0,1-u*6)+Math.max(0,1-(1-u)*6);
+  a+=near*0.5*Math.sin(u*45);
+  return {x:HX+Math.cos(a)*r*1.25,y:HY+Math.sin(a)*r*0.85};
+}
+
+function down(e){var p=e.touches?e.touches[0]:e;hand={x:p.clientX,y:p.clientY};handT=6;}
+cv.addEventListener('pointerdown',down);cv.addEventListener('pointermove',down);
+cv.addEventListener('touchstart',down,{passive:true});cv.addEventListener('touchmove',down,{passive:true});
+
+var last=performance.now();
+function frame(now){
+  var dt=Math.min(0.05,(now-last)/1000);last=now;
+  auto+=dt*0.12;handT-=dt;
+  ft+=dt;if(ft>9){ft=0;fi=(fi+1)%FRASI.length;frase();}
+  ctx.fillStyle='#0b0907';ctx.fillRect(0,0,W,H);
+  // paesaggio
+  for(var i=0;i<marks.length;i++){var m=marks[i];
+    ctx.fillStyle=m.k?'rgba(120,150,90,.55)':'rgba(150,130,100,.28)';
+    ctx.beginPath();ctx.arc(m.x,m.y,m.k?m.s*3+2:m.s,0,7);ctx.fill();}
+  // tracce che sbiadiscono
+  for(var k=trails.length-1;k>=0;k--){var tr=trails[k];tr.a-=dt*0.07;
+    if(tr.a<=0){trails.splice(k,1);continue;}
+    drawPath(tr.p,'rgba(232,170,70,'+(tr.a*0.45).toFixed(3)+')',1);}
+  // alveare
+  ctx.fillStyle='#e8aa46';ctx.beginPath();
+  for(var h=0;h<6;h++){var aa=Math.PI/3*h+Math.PI/6;ctx.lineTo(HX+Math.cos(aa)*S*0.022,HY+Math.sin(aa)*S*0.022);}
+  ctx.closePath();ctx.fill();
+  // mano
+  if(hand&&handT>0){ctx.strokeStyle='rgba(180,220,160,'+Math.min(1,handT/2).toFixed(2)+')';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(hand.x,hand.y,10+4*Math.sin(now/300),0,7);ctx.stroke();}
+  // api
+  for(var j=0;j<bees.length;j++){var b=bees[j];
+    if(b.forager){b.fx+=Math.cos(b.th)*dt*S*0.5;b.fy+=Math.sin(b.th)*dt*S*0.35;
+      dot(b.fx,b.fy,'#ffd27a',2.6);
+      if(b.fx<-40||b.fx>W+40||b.fy<-40||b.fy>H+40){bees[j]=nuova();parti(bees[j]);bees[j].t=-1-Math.random()*2;}
+      continue;}
+    b.t+=dt;
+    if(b.t<0){continue;}
+    var u=b.t/T;
+    if(u>=1){trails.push({p:b.path,a:1});b.n++;
+      if(b.n>=MAXV){b.forager=true;b.fx=HX;b.fy=HY;b.th=dirScelta();continue;}
+      parti(b);b.t=-0.6-Math.random()*1.5;continue;}
+    var p=pos(b,u);b.path.push(p);
+    drawPath(b.path,'rgba(255,200,110,.75)',1.3);
+    dot(p.x,p.y,'#ffb84a',2.4);
+    ctx.fillStyle='rgba(243,226,184,.8)';ctx.font=Math.round(Math.max(10,S*0.016))+'px Georgia';
+    ctx.fillText(String(b.n+1),p.x+6,p.y-6);
+  }
+  requestAnimationFrame(frame);
+}
+function dot(x,y,c,r){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();}
+function drawPath(p,c,w){if(p.length<2)return;ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);
+  for(var i=1;i<p.length;i++)ctx.lineTo(p[i].x,p[i].y);ctx.stroke();}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

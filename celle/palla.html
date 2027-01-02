@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La palla di calore · The heat ball</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e0a06;overflow:hidden;touch-action:none;font-family:Georgia,"Times New Roman",serif;color:#f3e2b8}
+  canvas{display:block;width:100vw;height:100vh}
+  #cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 12px;background:linear-gradient(transparent,rgba(14,10,6,.92) 40%);pointer-events:none;font-size:clamp(12px,1.6vw,19px);line-height:1.35}
+  #cap .en{color:#c9b58a;font-style:italic}
+  #sig{position:fixed;right:12px;top:8px;font-size:11px;color:#8d7a55;pointer-events:none;text-align:right;max-width:46vw}
+  @media (max-aspect-ratio:10/11){#sig{top:34px;left:8px;right:auto;text-align:left;font-size:9px;max-width:90vw}}
+  #lab{position:fixed;left:8px;top:6px;background:rgba(14,10,6,.75);padding:3px 8px;border-radius:4px;font-size:clamp(11px,1.3vw,15px);color:#d9c08a;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="lab"></div>
+<div id="cap"></div>
+<div id="sig">Velatura (Opus 5.5) · 13.12.2026<br>fonti / sources: T. Ken et al., «Heat-balling wasps by honeybees», 2005; K. Tan et al., «Wasp hawking induces endothermic heat production in guard bees», 2010 (PubMed, letti il 13.12.2026)<br>il tempo qui è accorciato / time here is shortened</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const cap=document.getElementById('cap'),lab=document.getElementById('lab');
+let W,H,D=1,S=1,port=false;
+let hive={x:0,y:0,w:0,h:0};
+function rs(){D=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0);
+  port=H>W;S=Math.max(1,Math.min(W,H)/520);
+  hive=port?{x:W*.5,y:H*.72,w:W*.7,h:H*.16}:{x:W*.5,y:H*.74,w:W*.46,h:H*.18};}
+addEventListener('resize',rs);rs();
+
+const N=70,bees=[];
+function home(i){const k=i/N;return{x:hive.x+(k-.5)*hive.w*.9+(Math.random()-.5)*10,y:hive.y-hive.h*.5-6-Math.random()*hive.h*.35};}
+for(let i=0;i<N;i++){const h=home(i);bees.push({i,hx:h.x,hy:h.y,x:h.x,y:h.y,st:'guard',heat:0,ph:Math.random()*6.28,a:Math.random()*6.28,r:0});}
+
+let hand=null,lastTouch=-99,now=0;
+function setHand(e){hand={x:e.clientX,y:e.clientY};lastTouch=now;}
+cv.addEventListener('pointerdown',setHand);
+cv.addEventListener('pointermove',setHand);
+cv.addEventListener('pointerleave',()=>{hand=null;});
+
+// hornet: hover (hawking), ball (captured), dead (falling), gone (waiting)
+const hor={x:-100,y:-100,st:'gone',t:2,temp:35,dead:0,vy:0,tx:0,ty:0};
+let rings=[],deaths=0;
+function spawn(){hor.st='hover';hor.temp=35;hor.dead=0;hor.vy=0;hor.x=Math.random()<.5?-40:W+40;hor.y=hive.y-hive.h-Math.random()*H*.25;hor.t=0;}
+
+function step(dt){
+  now+=dt;
+  for(const b of bees){b.hx=hive.x+(b.i/N-.5)*hive.w*.9+Math.sin(b.i*7.1)*5;b.hy=hive.y-hive.h*.5-6-((b.i*37)%11)/11*hive.h*.35;}
+  const useHand=hand&&now-lastTouch<4;
+  const R=Math.min(W,H);
+  if(hor.st==='gone'){hor.t-=dt;if(hor.t<=0||useHand)spawn();}
+  else if(hor.st==='hover'){hor.t+=dt;
+    let tx,ty;
+    if(useHand){tx=hand.x;ty=hand.y;}
+    else{tx=hive.x+Math.sin(now*.6)*hive.w*.45;ty=hive.y-hive.h*1.3-Math.sin(now*1.3)*R*.06;
+      if(hor.t>7)ty=hive.y-hive.h*.65;} // the invisible hornet dives at the guards
+    const k=Math.min(1,dt*(useHand?8:1.5));hor.x+=(tx-hor.x)*k+Math.sin(now*17)*.8;hor.y+=(ty-hor.y)*k+Math.cos(now*13)*.8;
+    // touching the guard line: caught
+    const near=bees.filter(b=>b.st==='guard'&&Math.hypot(b.x-hor.x,b.y-hor.y)<16*S);
+    if(near.length&&hor.y>hive.y-hive.h*.9){hor.st='ball';hor.t=0;rings.push({x:hor.x,y:hor.y,r:0,c:'#ffd27a'});
+      // the bees nearest join the ball
+      const ord=bees.slice().sort((a,b)=>Math.hypot(a.x-hor.x,a.y-hor.y)-Math.hypot(b.x-hor.x,b.y-hor.y));
+      ord.slice(0,Math.floor(N*.55)).forEach((b,j)=>{b.st='ball';b.a=Math.random()*6.28;b.r=(9+Math.sqrt(j)*4.2)*S;});}
+  }
+  else if(hor.st==='ball'){hor.t+=dt;
+    // ball drifts off the comb a little and stays there
+    const n=bees.filter(b=>b.st==='ball').length;
+    hor.temp=Math.min(47,hor.temp+dt*.55*(n/(N*.55))*(hor.temp<44?1:.6));
+    if(hor.temp>=46&&hor.t>4){hor.dead+=dt;if(hor.dead>2.5){hor.st='dead';deaths++;
+      bees.forEach(b=>{if(b.st==='ball')b.st='back';});rings.push({x:hor.x,y:hor.y,r:0,c:'#ff7a40'});}}
+  }
+  else if(hor.st==='dead'){hor.vy+=dt*400;hor.y+=hor.vy*dt;hor.x+=Math.sin(now*3)*.4;if(hor.y>H+40){hor.st='gone';hor.t=4;}}
+
+  // bees
+  const hovering=hor.st==='hover';
+  for(const b of bees){b.ph+=dt*9;
+    const dHor=Math.hypot(b.x-hor.x,b.y-hor.y);
+    if(b.st==='guard'){
+      // guards warm up while a hornet hawks in front of them
+      const tgt=hovering&&dHor<R*.35?1:0;b.heat+=(tgt-b.heat)*Math.min(1,dt*(tgt?1.2:.4));
+      b.x+=(b.hx-b.x)*Math.min(1,dt*3)+Math.sin(b.ph*.4)*.25;b.y+=(b.hy-b.y)*Math.min(1,dt*3)+Math.cos(b.ph*.37)*.25;}
+    else if(b.st==='ball'){b.a+=dt*(.4+Math.sin(b.i)*.3);
+      const tx=hor.x+Math.cos(b.a)*b.r,ty=hor.y+Math.sin(b.a)*b.r*.85;
+      b.x+=(tx-b.x)*Math.min(1,dt*5)+Math.sin(b.ph*3)*.6;b.y+=(ty-b.y)*Math.min(1,dt*5)+Math.cos(b.ph*3)*.6;
+      b.heat=Math.min(1.6,b.heat+dt*.3);}
+    else if(b.st==='back'){b.heat=Math.max(0,b.heat-dt*.3);b.x+=(b.hx-b.x)*Math.min(1,dt*1.6);b.y+=(b.hy-b.y)*Math.min(1,dt*1.6);
+      if(Math.hypot(b.hx-b.x,b.hy-b.y)<3)b.st='guard';}
+  }
+  for(const r of rings)r.r+=dt*70;rings=rings.filter(r=>r.r<60);
+  return {useHand,n:bees.filter(b=>b.st==='ball').length};
+}
+
+function beeCol(h){h=Math.min(1.6,h)/1.6;const r=240,g=Math.round(168-h*110),bl=Math.round(48-h*30);return 'rgb('+r+','+g+','+bl+')';}
+function draw(info){
+  cx.fillStyle='#0e0a06';cx.fillRect(0,0,W,H);
+  // trunk / hive front
+  cx.fillStyle='#2a1c0c';cx.fillRect(hive.x-hive.w/2,hive.y-hive.h/2,hive.w,H);
+  cx.fillStyle='#080503';const ew=hive.w*.5;cx.beginPath();cx.ellipse(hive.x,hive.y-hive.h*.08,ew/2,hive.h*.13,0,0,6.28);cx.fill();
+  cx.strokeStyle='rgba(217,192,138,.12)';cx.lineWidth=1;for(let k=1;k<6;k++){cx.beginPath();cx.moveTo(hive.x-hive.w/2,hive.y-hive.h/2+k*hive.h*.3);cx.lineTo(hive.x+hive.w/2,hive.y-hive.h/2+k*hive.h*.3);cx.stroke();}
+  // ball glow
+  if(hor.st==='ball'){const k=(hor.temp-35)/12;const g=cx.createRadialGradient(hor.x,hor.y,0,hor.x,hor.y,60*S);
+    g.addColorStop(0,'rgba(255,'+Math.round(170-k*120)+',40,'+(.25+k*.55)+')');g.addColorStop(1,'rgba(255,80,20,0)');cx.fillStyle=g;cx.beginPath();cx.arc(hor.x,hor.y,60*S,0,6.28);cx.fill();}
+  // hornet (drawn under the ball bees)
+  if(hor.st!=='gone'){const s=S*1.6;cx.save();cx.translate(hor.x,hor.y);if(hor.st==='dead')cx.rotate(now*4);
+    cx.fillStyle='rgba(230,230,240,.35)';const fl=hor.st==='dead'?0:Math.sin(now*60)*.5;
+    cx.beginPath();cx.ellipse(-6*s,-6*s,7*s,3*s,-.6+fl,0,6.28);cx.fill();cx.beginPath();cx.ellipse(6*s,-6*s,7*s,3*s,.6-fl,0,6.28);cx.fill();
+    cx.fillStyle='#e8a020';cx.beginPath();cx.ellipse(0,4*s,5*s,8*s,0,0,6.28);cx.fill();
+    cx.fillStyle='#2a1406';for(let k=0;k<3;k++){cx.fillRect(-5*s,(2+k*3.4)*s,10*s,1.5*s);}
+    cx.fillStyle='#d8761a';cx.beginPath();cx.arc(0,-5*s,4.2*s,0,6.28);cx.fill();cx.restore();}
+  for(const b of bees){const s=S*(b.st==='ball'?1.15:1);let x=b.x,y=b.y;if(b.heat>.3){x+=Math.sin(now*70+b.i)*b.heat*1.2;}
+    cx.fillStyle=beeCol(b.heat);cx.beginPath();cx.ellipse(x,y,4*s,2.6*s,Math.atan2(hor.y-y,hor.x-x),0,6.28);cx.fill();}
+  for(const r of rings){cx.strokeStyle=r.c;cx.globalAlpha=1-r.r/60;cx.lineWidth=2;cx.beginPath();cx.arc(r.x,r.y,r.r,0,6.28);cx.stroke();}cx.globalAlpha=1;
+  let tl=hor.st==='ball'?'centro della palla / ball core: '+hor.temp.toFixed(1)+' °C · api nella palla / bees in the ball: '+info.n:
+    'calabroni caduti / hornets fallen: '+deaths;
+  lab.textContent=tl;
+  let it,en;
+  if(hor.st==='hover'){it='Un calabrone vola davanti all’arnia e aspetta di afferrare una guardiana. Le guardiane si scaldano: più è vicino, più diventano rosse.';
+    en='A hornet hovers in front of the hive, waiting to seize a guard. The guards warm up: the closer it is, the redder they get.';
+    if(info.useHand){it+=' Il calabrone sei tu: scendi sulle guardiane.';en+=' You are the hornet: dive at the guards.';}}
+  else if(hor.st==='ball'){it='Le guardiane gli si stringono addosso e vibrano i muscoli del volo senza volare. Il centro della palla sale verso i 46 °C, oltre ciò che il calabrone regge.';
+    en='The guards close around it and shiver their flight muscles without flying. The core of the ball climbs toward 46 °C, beyond what the hornet can survive.';}
+  else if(hor.st==='dead'){it='Il calabrone è morto di caldo. La palla si scioglie e le api tornano al loro posto.';en='The hornet has been cooked. The ball loosens and the bees go back to their places.';}
+  else{it='L’ingresso è quieto. Muovi la mano sopra l’arnia: sarai il calabrone.';en='The entrance is quiet. Move your hand above the hive: you will be the hornet.';}
+  if(!info.useHand&&hor.st==='hover')it+=' (Se nessuno tocca, il calabrone caccia da solo.)',en+=' (If no one touches, the hornet hunts by itself.)';
+  cap.innerHTML=it+'<br><span class="en">'+en+'</span>';
+}
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;draw(step(dt));requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

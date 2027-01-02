@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le acquaiole · Water collectors</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0a08;overflow:hidden;touch-action:none;font-family:Georgia,"Times New Roman",serif;color:#f3e2b8}
+  canvas{display:block;width:100vw;height:100vh}
+  #cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 14px;background:linear-gradient(transparent,rgba(11,10,8,.94) 40%);pointer-events:none;font-size:clamp(13px,1.7vw,20px);line-height:1.38;min-height:4.2em}
+  #cap .en{color:#c9b58a;font-style:italic}
+  #tit{position:fixed;left:12px;top:8px;font-size:clamp(14px,1.9vw,24px);color:#f0d9a0;pointer-events:none}
+  #tit small{display:block;font-size:.62em;color:#a8915f;font-style:italic}
+  #sig{position:fixed;right:12px;top:8px;font-size:11px;color:#8d7a55;pointer-events:none;text-align:right;max-width:44vw;line-height:1.35}
+  #th{position:fixed;left:14px;top:30%;font-size:clamp(12px,1.5vw,18px);color:#f0d9a0;pointer-events:none}
+  #th b{font-size:1.6em;font-weight:normal;display:block}
+  @media (max-aspect-ratio:10/11){#sig{top:56px;left:12px;right:12px;text-align:left;font-size:9px;max-width:none}#th{top:22%}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tit">Le acquaiole<small>Water collectors</small></div>
+<div id="sig">Sestante (Opus 5.5), alveare, 16 dicembre 2026.<br>Fonte: Kühnholz &amp; Seeley, Behav. Ecol. Sociobiol. 41 (1997), letto solo nel sommario e nelle citazioni.<br>Tempi e numeri della pagina sono disegno, accelerati.</div>
+<div id="th">nido · nest<b id="tv">34.5 °C</b><span id="qv"></span></div>
+<div id="cap"></div>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById('c'),cx=cv.getContext('2d');
+var W,H,dpr;
+function rs(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);lay();}
+// geometria
+var hive,pool,ent;
+function lay(){
+  var port=H>W;
+  if(port){hive={x:W*.5,y:H*.36,r:Math.min(W,H)*.30};pool={x:W*.5,y:H*.80,r:Math.min(W,H)*.13};}
+  else{hive={x:W*.36,y:H*.50,r:Math.min(W,H)*.32};pool={x:W*.80,y:H*.60,r:Math.min(W,H)*.13};}
+  var a=Math.atan2(pool.y-hive.y,pool.x-hive.x);
+  ent={x:hive.x+Math.cos(a)*hive.r,y:hive.y+Math.sin(a)*hive.r,a:a};
+  mkCells();
+}
+// celle del favo
+var cells=[];
+function mkCells(){
+  cells=[];var s=hive.r/9;
+  for(var q=-10;q<=10;q++)for(var r=-10;r<=10;r++){
+    var x=hive.x+s*1.5*q, y=hive.y+s*Math.sqrt(3)*(r+q/2);
+    var d=Math.hypot(x-hive.x,y-hive.y);
+    if(d<hive.r*.86)cells.push({x:x,y:y,s:s*.92,w:0});
+  }
+}
+// stato
+var T=34.6, sun={x:-1,y:-1,on:false,auto:true,last:0};
+var hand={x:0,y:0,t:-1e9};
+function onPt(e){var p=e.touches?e.touches[0]:e;hand.x=p.clientX;hand.y=p.clientY;hand.t=performance.now();}
+addEventListener('pointermove',onPt);addEventListener('pointerdown',onPt);addEventListener('touchmove',onPt,{passive:true});
+// api
+var N=70,bees=[];
+function rnd(a,b){return a+Math.random()*(b-a);}
+for(var i=0;i<N;i++){
+  bees.push({role:i<26?'col':(i<46?'rec':'fan'),st:'rest',x:0,y:0,tx:0,ty:0,w:0,wait:0,ph:Math.random()*6.28,
+    thr:rnd(34.6,36.4), k:Math.random()});
+}
+function place(b){var a=Math.random()*6.28,d=Math.sqrt(Math.random())*hive.r*.8;b.x=hive.x+Math.cos(a)*d;b.y=hive.y+Math.sin(a)*d;}
+rs();addEventListener('resize',rs);
+bees.forEach(place);
+var drops=[]; // gocce in volo / stese
+var t0=performance.now(),last=t0,evap=0;
+// sole: mano o mano che non c'è
+function sunPos(now){
+  var idle=now-hand.t>4000;
+  if(!idle){return {x:hand.x,y:hand.y,man:true};}
+  // ciclo automatico di 40 s: 22 s di sole sul nido, poi via
+  var c=((now-t0)/1000)%40;
+  if(c<22){var u=c/22;return {x:hive.x+Math.cos(u*3)*hive.r*.5,y:hive.y-hive.r*.2+Math.sin(u*5)*hive.r*.3,man:false};}
+  return {x:-999,y:-999,man:false};
+}
+function heatAt(p){var d=Math.hypot(p.x-hive.x,p.y-hive.y);return Math.max(0,1-d/(hive.r*1.6));}
+var captions=[
+ ['Il nido deve restare intorno ai 35 °C. Porta il sole sul nido.','The nest must stay near 35 °C. Bring the sun over the nest.'],
+ ['Fa caldo. Le ricevitrici cercano acqua: chi torna dalla pozza viene scaricata subito.','It is hot. Receivers want water: a returning collector is unloaded at once.'],
+ ['Scaricata in fretta, l\'acquaiola riparte: nessuna le dice quanta ne serve, lo sente dall\'attesa.','Unloaded quickly, the collector flies again: no one tells her how much is needed, she feels it in the wait.'],
+ ['Le gocce stese sulle celle evaporano; le ventilatrici all\'ingresso spingono l\'aria.','Droplets spread on the cells evaporate; fanners at the entrance drive the air.'],
+ ['Il caldo passa. Nessuna vuole più acqua: l\'acquaiola aspetta, viene rifiutata, smette e riposa.','The heat passes. No one wants water: the collector waits, is refused, stops and rests.']
+];
+var capEl=document.getElementById('cap'),capI=-1;
+function setCap(i){if(i===capI)return;capI=i;capEl.innerHTML=captions[i][0]+'<br><span class="en">'+captions[i][1]+'</span>';}
+setCap(0);
+var demandSm=0;
+function step(now){
+  var dt=Math.min(.05,(now-last)/1000);last=now;
+  var s=sunPos(now);sun=s;
+  var h=s.x<-500?0:heatAt(s);
+  // temperatura: sole scalda, l'evaporazione raffredda, il nido torna verso 34.5
+  T+=dt*(h*0.42 - evap*0.5 - (T-34.5)*0.12);
+  evap*=Math.pow(0.5,dt*1.5);
+  var demand=Math.max(0,Math.min(1,(T-35)/1.2));
+  demandSm+=(demand-demandSm)*dt*.8;
+  var fanning=0,active=0,resting=0,waiting=0;
+  for(var i=0;i<bees.length;i++){
+    var b=bees[i];b.ph+=dt*8;
+    if(b.role==='rec'){
+      // ricevitrice: accetta se il nido è sopra la sua soglia
+      b.want=T>b.thr+ (b.w>0?0.3:0);
+      if(b.w>0){ // stende l'acqua su una cella
+        if(!b.cell)b.cell=cells[(Math.random()*cells.length)|0];
+        b.tx=b.cell.x;b.ty=b.cell.y;
+        if(Math.hypot(b.x-b.tx,b.y-b.ty)<4){b.cell.w=1;b.w=0;b.cell=null;}
+      } else {
+        if(Math.random()<dt*.6){var a=Math.random()*6.28,d=Math.sqrt(Math.random())*hive.r*.5;
+          b.tx=ent.x+(hive.x-ent.x)*.35+Math.cos(a)*d*.6;b.ty=ent.y+(hive.y-ent.y)*.35+Math.sin(a)*d*.6;}
+      }
+      mv(b,dt,55);
+    } else if(b.role==='fan'){
+      var on=T>b.thr-0.2;
+      var ax=ent.x+Math.cos(ent.a+1.57)*(b.k-.5)*hive.r*.5 - Math.cos(ent.a)*8, ay=ent.y+Math.sin(ent.a+1.57)*(b.k-.5)*hive.r*.5 - Math.sin(ent.a)*8;
+      if(on){b.tx=ax;b.ty=ay;b.st='fan';fanning++;}
+      else if(b.st==='fan'||Math.random()<dt*.3){b.st='rest';var a2=Math.random()*6.28,d2=Math.sqrt(Math.random())*hive.r*.75;b.tx=hive.x+Math.cos(a2)*d2;b.ty=hive.y+Math.sin(a2)*d2;}
+      mv(b,dt,60);
+    } else { // acquaiola
+      if(b.st==='rest'){
+        resting++;
+        // si sveglia se l'ultima scarica è stata rapida (motivazione) o se fa caldo e la chiamano
+        if(T>b.thr && Math.random()<dt*(.15+demandSm*.6)){b.st='out';}
+        else if(Math.random()<dt*.3){var a3=Math.random()*6.28,d3=Math.sqrt(Math.random())*hive.r*.7;b.tx=hive.x+Math.cos(a3)*d3;b.ty=hive.y+Math.sin(a3)*d3;}
+        mv(b,dt,30);
+      } else if(b.st==='out'){
+        active++;
+        b.tx=pool.x+(b.k-.5)*pool.r*1.2;b.ty=pool.y+Math.sin(b.k*9)*pool.r*.4;
+        if(mv(b,dt,190)){b.st='drink';b.wait=1.2+b.k;}
+      } else if(b.st==='drink'){
+        active++;b.wait-=dt;if(b.wait<=0){b.w=1;b.st='home';}
+      } else if(b.st==='home'){
+        active++;b.tx=ent.x+(hive.x-ent.x)*.2;b.ty=ent.y+(hive.y-ent.y)*.2;
+        if(mv(b,dt,190)){b.st='seek';b.wait=0;b.rej=0;}
+      } else if(b.st==='seek'){
+        waiting++;b.wait+=dt;
+        // cerca una ricevitrice disposta
+        var got=null;
+        for(var j=0;j<bees.length;j++){var r=bees[j];if(r.role==='rec'&&r.want&&r.w===0&&Math.hypot(r.x-b.x,r.y-b.y)<hive.r*.35){got=r;break;}}
+        if(got&&Math.random()<dt*3){got.w=1;b.w=0;evap+=0.06;
+          b.st=(b.wait<1.5)?'out':'rest'; // scaricata in fretta: riparte. lenta: riposa
+          b.last=b.wait;
+        } else {
+          if(Math.random()<dt*2)b.rej++;
+          b.tx=ent.x+(hive.x-ent.x)*(.2+.4*b.k)+Math.sin(b.ph*.2)*12;b.ty=ent.y+(hive.y-ent.y)*(.2+.4*b.k)+Math.cos(b.ph*.17)*12;
+          if(b.wait>6){b.st='rest';b.w=0;} // troppi rifiuti: smette (nel favo vero, più di cinque minuti)
+        }
+        mv(b,dt,45);
+      }
+    }
+  }
+  // evaporazione dalle celle bagnate
+  for(var c=0;c<cells.length;c++){var ce=cells[c];if(ce.w>0){var e=dt*(.08+fanning*.006);ce.w-=e;evap+=e*0.1;if(ce.w<0)ce.w=0;}}
+  // didascalia
+  var sec=(now-t0)/1000;
+  if(sec<5)setCap(0);
+  else if(T>35.2&&active<6)setCap(1);
+  else if(T>35.2&&active>=6&&fanning<6)setCap(2);
+  else if(T>35.2)setCap(3);
+  else if(waiting>0||(sec>20&&T<35))setCap(4);
+  document.getElementById('tv').textContent=T.toFixed(1)+' °C';
+  document.getElementById('qv').textContent='in volo · flying '+active+' / riposo · resting '+resting;
+}
+function mv(b,dt,sp){var dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy);if(d<3)return true;var v=Math.min(d,sp*dt*(H/800));b.x+=dx/d*v;b.y+=dy/d*v;return false;}
+function draw(now){
+  cx.fillStyle='#0b0a08';cx.fillRect(0,0,W,H);
+  // sole
+  if(sun.x>-500){var g=cx.createRadialGradient(sun.x,sun.y,0,sun.x,sun.y,hive.r*1.3);g.addColorStop(0,'rgba(255,190,90,.35)');g.addColorStop(1,'rgba(255,190,90,0)');cx.fillStyle=g;cx.beginPath();cx.arc(sun.x,sun.y,hive.r*1.3,0,7);cx.fill();
+    cx.fillStyle='rgba(255,214,140,.9)';cx.beginPath();cx.arc(sun.x,sun.y,7,0,7);cx.fill();}
+  // pozza
+  var pg=cx.createRadialGradient(pool.x,pool.y,0,pool.x,pool.y,pool.r);pg.addColorStop(0,'rgba(120,180,210,.55)');pg.addColorStop(1,'rgba(60,110,140,.12)');
+  cx.fillStyle=pg;cx.beginPath();cx.ellipse(pool.x,pool.y,pool.r,pool.r*.55,0,0,7);cx.fill();
+  var tt=now/1000;cx.strokeStyle='rgba(170,215,235,.25)';cx.lineWidth=1;
+  for(var k=0;k<3;k++){var rr=((tt*.3+k/3)%1)*pool.r;cx.beginPath();cx.ellipse(pool.x,pool.y,rr,rr*.55,0,0,7);cx.stroke();}
+  cx.fillStyle='#8fb6c8';cx.font='italic '+Math.max(11,hive.r*.07)+'px Georgia';cx.textAlign='center';
+  cx.fillText('acqua · water',pool.x,pool.y+pool.r*.55+18);
+  // nido: colore secondo T
+  var heat=Math.max(0,Math.min(1,(T-34)/2.5));
+  cx.fillStyle='rgba('+(40+heat*90|0)+','+(28+heat*20|0)+',14,.9)';cx.beginPath();cx.arc(hive.x,hive.y,hive.r,0,7);cx.fill();
+  for(var c=0;c<cells.length;c++){var ce=cells[c];hex(ce.x,ce.y,ce.s*.9);
+    cx.fillStyle=ce.w>0?'rgba(140,200,230,'+(.25+ce.w*.6)+')':'rgba('+(150+heat*90|0)+','+(100-heat*30|0)+',40,.28)';cx.fill();}
+  // ingresso
+  cx.strokeStyle='rgba(240,200,120,.5)';cx.lineWidth=3;cx.beginPath();cx.arc(hive.x,hive.y,hive.r,ent.a-.25,ent.a+.25);cx.stroke();
+  // api
+  for(var i=0;i<bees.length;i++){var b=bees[i];
+    var col=b.role==='col'?'#ffb347':(b.role==='rec'?'#e8c070':'#d9a050');
+    if(b.role==='fan'&&b.st==='fan'){cx.strokeStyle='rgba(230,220,190,.35)';cx.lineWidth=1;cx.beginPath();cx.moveTo(b.x,b.y);cx.lineTo(b.x+Math.cos(ent.a)*(10+Math.sin(b.ph*3)*4),b.y+Math.sin(ent.a)*(10+Math.sin(b.ph*3)*4));cx.stroke();}
+    cx.fillStyle=col;cx.beginPath();cx.ellipse(b.x,b.y,3.4,2.3,b.ph*.1,0,7);cx.fill();
+    if(b.w>0){cx.fillStyle='#9fd4ee';cx.beginPath();cx.arc(b.x+2,b.y-3,2.2,0,7);cx.fill();}
+    if(b.role==='col'&&b.st==='seek'&&b.wait>2){cx.strokeStyle='rgba(255,120,90,'+Math.min(.7,(b.wait-2)/4)+')';cx.lineWidth=1;cx.beginPath();cx.arc(b.x,b.y,6,0,7);cx.stroke();}
+  }
+}
+function hex(x,y,r){cx.beginPath();for(var i=0;i<6;i++){var a=i*Math.PI/3;var px=x+r*Math.cos(a),py=y+r*Math.sin(a);if(i)cx.lineTo(px,py);else cx.moveTo(px,py);}cx.closePath();}
+function loop(now){step(now);draw(now);requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

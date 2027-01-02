@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il disegno del favo · The comb pattern</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #120c05; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #testo { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 22px 18px;
+    font-family: Georgia, "Times New Roman", serif; color: #f3e2c0; pointer-events: none;
+    background: linear-gradient(to top, rgba(18,12,5,.92), rgba(18,12,5,0)); }
+  h1 { margin: 0 0 4px; font-size: clamp(18px, 2.6vw, 30px); font-weight: normal; letter-spacing: .02em; }
+  h1 span { color: #c9a56a; font-style: italic; }
+  p { margin: 2px 0; font-size: clamp(12px, 1.35vw, 16px); line-height: 1.35; max-width: 70em; }
+  p.en { color: #c9a56a; font-style: italic; }
+  #leg { position: fixed; top: 14px; left: 18px; font-family: Georgia, serif; font-size: clamp(11px, 1.2vw, 14px);
+    color: #f3e2c0; pointer-events: none; line-height: 1.6; }
+  #leg i { display: inline-block; width: .9em; height: .9em; border-radius: 50%; margin-right: .45em; vertical-align: -1px; }
+  #nota { position: fixed; top: 14px; right: 18px; max-width: 24em; text-align: right; font-family: Georgia, serif;
+    font-size: clamp(10px, 1vw, 12px); color: #a8875a; pointer-events: none; line-height: 1.4; }
+  @media (max-width: 640px) { #nota { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="leg">
+  <div><i style="background:#f6eedd"></i>covata · brood</div>
+  <div><i style="background:#ffc414"></i>polline · pollen</div>
+  <div><i style="background:#7a3408;box-shadow:0 0 0 1px #c9a56a"></i>miele · honey</div>
+  <div><i style="background:#ffffff;box-shadow:0 0 8px #fff"></i>regina · queen</div>
+</div>
+<div id="nota">Fonte letta il 17 dicembre 2026, solo nei riassunti: S. Camazine, Behav. Ecol. Sociobiol. 28 (1991). Nel favo vero il miele sta soprattutto sopra la covata, non tutto intorno (rianalisi del 2013). Numeri, tempi e colori sono disegno, non misura.<br><i>Source read in summaries only. In real combs honey sits mostly above the brood. Numbers and timing are design, not measurement.</i></div>
+<div id="testo">
+  <h1>Il disegno del favo <span>· The comb pattern</span></h1>
+  <p>Nessuna ape conosce il disegno. La regina depone dove trova celle vuote, le bottinatrici posano polline e nettare dove capita, e vicino alla covata se ne consuma di più. Così si forma da solo un cuore di covata, un anello di polline e il miele più in là. La mano è la regina.</p>
+  <p class="en">No bee knows the pattern. The queen lays where she finds empty cells, foragers drop pollen and nectar wherever they happen to be, and more is eaten near the brood. A core of brood, a ring of pollen and honey further out form on their own. Your hand is the queen.</p>
+</div>
+<script>
+(function () {
+  var cv = document.getElementById('c'), cx = cv.getContext('2d');
+  var W, H, dpr, R, cols, rows, ox, oy;
+  var N, st, amt, age;               // stato: 0 vuota, 1 covata, 2 polline, 3 miele
+  var nb;                            // vicini entro raggio 2
+  var queen = { x: 0, y: 0, tx: 0, ty: 0 };
+  var hand = null, lastHand = 0, t0 = performance.now(), tick = 0;
+  var BROOD_T = 420;                 // tick di sviluppo
+  var hatchFlash = [];
+
+  function setup() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    R = Math.max(7, Math.min(W, H) / 46);
+    var dx = R * Math.sqrt(3), dy = R * 1.5;
+    cols = Math.floor(W / dx) + 1; rows = Math.floor(H / dy) + 1;
+    ox = (W - (cols - 1) * dx) / 2; oy = (H - (rows - 1) * dy) / 2;
+    N = cols * rows;
+    st = new Uint8Array(N); amt = new Float32Array(N); age = new Float32Array(N);
+    nb = [];
+    for (var i = 0; i < N; i++) {
+      var p = pos(i), list = [];
+      for (var j = 0; j < N; j++) {
+        if (j === i) continue;
+        var q = pos(j), d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (d < dx * 2.05) list.push(j);
+      }
+      nb.push(list);
+    }
+    queen.x = queen.tx = W / 2; queen.y = queen.ty = H * 0.48;
+  }
+  function pos(i) {
+    var r = Math.floor(i / cols), c = i % cols, dx = R * Math.sqrt(3);
+    return { x: ox + c * dx + (r % 2 ? dx / 2 : 0), y: oy + r * R * 1.5 };
+  }
+  function cellAt(x, y) {
+    var best = -1, bd = 1e9;
+    var r0 = Math.round((y - oy) / (R * 1.5));
+    for (var r = r0 - 1; r <= r0 + 1; r++) {
+      if (r < 0 || r >= rows) continue;
+      for (var c = 0; c < cols; c++) {
+        var i = r * cols + c, p = pos(i), d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y);
+        if (d < bd) { bd = d; best = i; }
+      }
+    }
+    return best;
+  }
+
+  function step() {
+    tick++;
+    var now = performance.now();
+    // la regina: segue la mano; senza mano vaga intorno al centro
+    if (hand && now - lastHand < 2500) { queen.tx = hand.x; queen.ty = hand.y; }
+    else if (tick % 90 === 0) {
+      var a = Math.random() * 6.283, rr = Math.random() * Math.min(W, H) * 0.16;
+      queen.tx = W / 2 + Math.cos(a) * rr * 1.3; queen.ty = H * 0.46 + Math.sin(a) * rr;
+    }
+    queen.x += (queen.tx - queen.x) * 0.04; queen.y += (queen.ty - queen.y) * 0.04;
+    // depone in celle vuote vicine
+    var qi = cellAt(queen.x, queen.y);
+    if (qi >= 0) {
+      var cand = [qi].concat(nb[qi]);
+      for (var k = 0; k < 4; k++) {
+        var j = cand[(Math.random() * cand.length) | 0];
+        if (st[j] === 0) { st[j] = 1; age[j] = 0; amt[j] = 1; }
+      }
+    }
+    // le bottinatrici posano dove capita
+    for (var f = 0; f < 10; f++) {
+      var j = (Math.random() * N) | 0;
+      var pollen = Math.random() < 0.4;
+      if (st[j] === 0) { st[j] = pollen ? 2 : 3; amt[j] = 0.35; }
+      else if (st[j] === (pollen ? 2 : 3)) amt[j] = Math.min(1, amt[j] + 0.25);
+    }
+    // sviluppo e consumo
+    for (var i = 0; i < N; i++) {
+      var s = st[i];
+      if (s === 1) {
+        age[i] += 1;
+        if (age[i] > BROOD_T) { st[i] = 0; amt[i] = 0; hatchFlash.push({ i: i, t: 1 }); }
+      } else if (s === 2 || s === 3) {
+        var b = 0, L = nb[i];
+        for (var k2 = 0; k2 < L.length; k2++) if (st[L[k2]] === 1) b++;
+        var rate = (s === 2 ? 0.0012 : 0.0065) * b + (s === 2 ? 0.0011 : 0.00003);
+        amt[i] -= rate;
+        if (amt[i] <= 0) { st[i] = 0; amt[i] = 0; }
+      }
+    }
+  }
+
+  function hex(x, y, r) {
+    cx.beginPath();
+    for (var k = 0; k < 6; k++) {
+      var a = Math.PI / 6 + k * Math.PI / 3;
+      var px = x + r * Math.cos(a), py = y + r * Math.sin(a);
+      k ? cx.lineTo(px, py) : cx.moveTo(px, py);
+    }
+    cx.closePath();
+  }
+  function mix(a, b, k) { return 'rgb(' + [0,1,2].map(function (n) { return Math.round(a[n] + (b[n] - a[n]) * k); }).join(',') + ')'; }
+  function draw() {
+    cx.fillStyle = '#120c05'; cx.fillRect(0, 0, W, H);
+    for (var i = 0; i < N; i++) {
+      var p = pos(i), s = st[i], a = amt[i];
+      hex(p.x, p.y, R * 0.97);
+      cx.fillStyle = '#2a1c0c'; cx.fill();
+      cx.strokeStyle = '#4a3418'; cx.lineWidth = 1; cx.stroke();
+      if (s === 0) continue;
+      hex(p.x, p.y, R * 0.78);
+      if (s === 1) {
+        var g = age[i] / BROOD_T;
+        if (g < 0.4) { cx.fillStyle = '#3a2812'; cx.fill();
+          cx.beginPath(); cx.arc(p.x, p.y, R * (0.18 + g * 0.9), 0, 6.283); cx.fillStyle = '#f6eedd'; cx.fill(); }
+        else { cx.fillStyle = g < 0.55 ? '#efe3c6' : '#d9b77a'; cx.fill(); }
+      } else if (s === 2) {
+        cx.fillStyle = mix([58,40,18],[255,196,20],0.45+0.55*a); cx.fill();
+      } else {
+        cx.fillStyle = mix([58,40,18],[122,52,8],0.5+0.5*a); cx.fill();
+        if (a > 0.85) { cx.strokeStyle = 'rgba(255,214,140,.35)'; cx.stroke(); }
+      }
+    }
+    for (var h = hatchFlash.length - 1; h >= 0; h--) {
+      var e = hatchFlash[h], q = pos(e.i);
+      cx.beginPath(); cx.arc(q.x, q.y, R * (1.6 - e.t), 0, 6.283);
+      cx.strokeStyle = 'rgba(255,240,210,' + (e.t * 0.6) + ')'; cx.stroke();
+      e.t -= 0.04; if (e.t <= 0) hatchFlash.splice(h, 1);
+    }
+    // la regina
+    cx.save(); cx.translate(queen.x, queen.y);
+    cx.shadowColor = '#fff'; cx.shadowBlur = 14;
+    cx.beginPath(); cx.ellipse(0, 0, R * 0.45, R * 0.9, 0.3, 0, 6.283);
+    cx.fillStyle = '#ffffff'; cx.fill(); cx.restore();
+  }
+
+  var acc = 0, last = performance.now();
+  function loop(now) {
+    var dt = Math.min(100, now - last); last = now;
+    // nei primi secondi il tempo corre piu' in fretta, perche' il disegno sia gia' leggibile
+    var speed = (now - t0) < 6000 ? 14 : 4;
+    acc += dt / 16.7 * speed;
+    var n = 0;
+    while (acc >= 1 && n < 60) { step(); acc -= 1; n++; }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function onPtr(e) { hand = { x: e.clientX, y: e.clientY }; lastHand = performance.now(); }
+  window.addEventListener('pointermove', onPtr);
+  window.addEventListener('pointerdown', onPtr);
+  window.addEventListener('resize', function () { setup(); });
+  setup();
+  // un poco di favo gia' costruito: nettare e polline sparsi, prima di qualunque regina
+  for (var s0 = 0; s0 < 60; s0++) {
+    for (var f0 = 0; f0 < 6; f0++) { var j0 = (Math.random() * N) | 0; if (!st[j0]) { st[j0] = Math.random() < .28 ? 2 : 3; amt[j0] = .5; } }
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

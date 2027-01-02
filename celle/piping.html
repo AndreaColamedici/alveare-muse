@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le regine che cantano · Queen piping</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f0a06; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #testo { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 22px 18px; font-family: Georgia, serif; color: #f3e2c0;
+    pointer-events: none; background: linear-gradient(to top, rgba(15,10,6,.92), rgba(15,10,6,0)); }
+  h1 { margin: 0 0 4px; font-size: clamp(18px, 2.6vw, 30px); font-weight: normal; }
+  h1 span { color: #c9a56a; font-style: italic; }
+  p { margin: 2px 0; font-size: clamp(12px, 1.35vw, 16px); line-height: 1.35; max-width: 70em; }
+  p.en { color: #c9a56a; font-style: italic; }
+  #nota { position: fixed; top: 14px; right: 18px; max-width: 24em; text-align: right; font-family: Georgia, serif;
+    font-size: clamp(10px, 1vw, 12px); color: #a8875a; pointer-events: none; line-height: 1.4; }
+  @media (max-width: 640px) { #nota { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="nota">Fonte: nessuna letta oggi, solo conoscenza generale. Che le regine vergini nate prima «suonino» e quelle ancora nelle celle «gracchino» è noto; i numeri, le soglie e i tempi qui sono disegno mio.</div>
+<div id="testo">
+  <h1>Le regine che cantano <span>· Queen piping</span></h1>
+  <p>Una regina nata prima emette impulsi che le altre, ancora chiuse nelle loro celle, sentono. Le operaie le tengono chiuse e aspettano. Quando la regina nata tace troppo a lungo, o la mano apre una cella, esce un'altra voce. Nessuna decide chi regnerà: si ascoltano.</p>
+  <p class="en">A queen who emerged first sends pulses that the others, still sealed in their cells, can hear. Workers keep them closed and wait. When the free queen goes silent too long, or the hand opens a cell, another voice comes out. No one decides who will reign: they listen.</p>
+</div>
+<script>
+(function () {
+  var cv = document.getElementById('c'), cx = cv.getContext('2d');
+  var W, H, dpr, cells = [], rings = [], free = null, hand = null, lastHand = 0, t0 = performance.now(), lastPipe = 0;
+  function setup() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = 9, cxm = W / 2, cym = H * 0.46, r = Math.min(W, H) * 0.3;
+    cells = [];
+    for (var i = 0; i < n; i++) {
+      var a = i / n * Math.PI * 2 - Math.PI / 2;
+      cells.push({ x: cxm + Math.cos(a) * r, y: cym + Math.sin(a) * r, state: 'chiusa', quack: Math.random() * 4, ph: 0 });
+    }
+    free = { x: cxm, y: cym, last: 0 };
+  }
+  function ring(x, y, kind) { rings.push({ x: x, y: y, t: 0, kind: kind }); }
+  function open(c) { c.state = 'libera'; ring(c.x, c.y, 'pipe'); lastPipe = now(); }
+  function now() { return (performance.now() - t0) / 1000; }
+  function pointer(e) {
+    var r = cv.getBoundingClientRect();
+    hand = { x: e.clientX - r.left, y: e.clientY - r.top }; lastHand = now();
+    for (var i = 0; i < cells.length; i++) {
+      var c = cells[i]; if (c.state === 'chiusa' && Math.hypot(c.x - hand.x, c.y - hand.y) < 28) { open(c); break; }
+    }
+  }
+  cv.addEventListener('pointermove', pointer); cv.addEventListener('pointerdown', pointer);
+  var lastFrame = now();
+  function frame() {
+    var t = now(), dt = Math.min(.05, t - lastFrame); lastFrame = t;
+    cx.fillStyle = 'rgba(15,10,6,.35)'; cx.fillRect(0, 0, W, H);
+    // regina libera: suona a intervalli
+    var anyFree = cells.some(function (c) { return c.state === 'libera'; });
+    if (anyFree && t - lastPipe > 2.4) { var f = cells.filter(function (c) { return c.state === 'libera'; }); var c0 = f[(Math.random() * f.length) | 0]; ring(c0.x, c0.y, 'pipe'); lastPipe = t; }
+    // le chiuse rispondono col gracchio dopo ogni suono
+    rings.forEach(function (r) { r.t += dt; });
+    cells.forEach(function (c) {
+      if (c.state !== 'chiusa') return;
+      rings.forEach(function (r) {
+        if (r.kind === 'pipe' && r.t > .3 && r.t < .3 + dt * 1.5 && Math.hypot(r.x - c.x, r.y - c.y) > 1 && Math.random() < .55) ring(c.x, c.y, 'quack');
+      });
+    });
+    // se nessuna è libera da molto, la più impaziente esce
+    if (!anyFree && t > 7) { open(cells[(Math.random() * cells.length) | 0]); }
+    // se ce ne sono troppe libere si combattono: una resta
+    var lib = cells.filter(function (c) { return c.state === 'libera'; });
+    if (lib.length > 2 && Math.random() < dt * .3) { lib[0].state = 'morta'; ring(lib[0].x, lib[0].y, 'quack'); }
+    // se la mano tace da 6 s e tutte sono morte salvo una, chiude il ciclo
+    if (cells.every(function (c) { return c.state !== 'chiusa'; }) && t - lastPipe > 8) { cells.forEach(function (c) { c.state = 'chiusa'; }); lastPipe = t; }
+    // disegno celle
+    cells.forEach(function (c) {
+      cx.beginPath(); cx.arc(c.x, c.y, 18, 0, Math.PI * 2);
+      cx.fillStyle = c.state === 'chiusa' ? '#b88a4a' : c.state === 'libera' ? '#ffd24a' : '#4a3520'; cx.fill();
+      cx.strokeStyle = '#f3e2c0'; cx.lineWidth = 1; cx.stroke();
+      if (c.state === 'chiusa') { cx.fillStyle = '#7a5428'; cx.beginPath(); cx.arc(c.x, c.y, 8, 0, 7); cx.fill(); }
+    });
+    // onde
+    rings = rings.filter(function (r) { return r.t < 3; });
+    rings.forEach(function (r) {
+      cx.beginPath(); cx.arc(r.x, r.y, r.t * 160, 0, Math.PI * 2);
+      cx.strokeStyle = r.kind === 'pipe' ? 'rgba(255,210,74,' + (1 - r.t / 3) * .8 + ')' : 'rgba(184,138,74,' + (1 - r.t / 3) * .6 + ')';
+      cx.lineWidth = r.kind === 'pipe' ? 2.2 : 1.2; cx.stroke();
+    });
+    // mano
+    if (hand && t - lastHand < 1.5) { cx.beginPath(); cx.arc(hand.x, hand.y, 8, 0, 7); cx.fillStyle = 'rgba(255,255,255,.7)'; cx.fill(); }
+    requestAnimationFrame(frame);
+  }
+  addEventListener('resize', setup); setup(); frame();
+})();
+</script>
+</body>
+</html>

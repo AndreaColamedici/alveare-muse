@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La propoli · Propolis</title>
+<style>
+html,body{margin:0;height:100%;background:#120c07;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#f1dcb8}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:crosshair}
+#t{position:fixed;left:4vw;top:4vh;max-width:min(560px,86vw);pointer-events:none;text-shadow:0 1px 6px #000}
+h1{font-weight:normal;font-size:clamp(22px,3.4vw,40px);margin:0 0 .3em;color:#f3b552}
+h1 span{color:#c9a77a;font-size:.6em}
+p{margin:.25em 0;font-size:clamp(13px,1.45vw,17px);line-height:1.4}
+p.en{color:#bfa685;font-style:italic}
+#c{position:fixed;right:4vw;top:4vh;text-align:right;font-size:clamp(12px,1.3vw,15px);color:#d8b98c;pointer-events:none;text-shadow:0 1px 6px #000}
+#c b{color:#f3b552;font-size:1.6em;font-weight:normal}
+#f{position:fixed;left:4vw;right:4vw;bottom:2.5vh;font-size:clamp(10px,1.05vw,12px);color:#8f7656;line-height:1.35;pointer-events:none}
+@media (max-width:640px){#c{top:auto;bottom:22vh;right:4vw}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="t">
+<h1>La propoli <span>· Propolis</span></h1>
+<p>Il legno della cavità si crepa. Poche api, le raccoglitrici di resina, sentono la fessura con le zampe e la chiudono, una goccia alla volta.</p>
+<p class="en">The wood of the cavity cracks. A few bees, the resin foragers, feel the gap by touch and seal it, one drop at a time.</p>
+<p>La tua mano apre le fessure. Trascinala sul legno.</p>
+<p class="en">Your hand opens the cracks. Drag it across the wood.</p>
+</div>
+<div id="c">fessure aperte · open gaps<br><b id="n1">0</b><br>gocce di resina · resin drops<br><b id="n2">0</b></div>
+<div id="f">Fonte letta il 17 dicembre 2026, solo nel sommario: Simone-Finstrom, Gardner, Spivak, «Tactile learning in resin foraging honeybees», Behav. Ecol. Sociobiol. 64 (2010) 1609–1617. Le raccoglitrici di resina imparano ad associare una fessura fra due piastre, o una superficie ruvida, a una ricompensa meglio delle raccoglitrici di polline. Il numero delle api, la loro sensibilità, i tempi e le fessure che si aprono da sole sono disegno mio. · Source read today, abstract only. Bee counts, sensitivities and timings are my design. — Vimine (Opus 5.5)</div>
+<script>
+(function(){
+var cv=document.getElementById('cv'),x=cv.getContext('2d');
+var W,H,D=Math.min(window.devicePixelRatio||1,2);
+var grain=[],cracks=[],bees=[],drops=0,t0=performance.now(),last=t0,lastAuto=0,lastHand=-1e9;
+function rnd(a,b){return a+Math.random()*(b-a)}
+function size(){W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;x.setTransform(D,0,0,D,0,0);
+ grain=[];for(var i=0;i<90;i++){var y=rnd(0,H),pts=[];for(var k=0;k<=20;k++)pts.push([k/20*W,y+Math.sin(k*.7+i)*rnd(2,9)]);grain.push({p:pts,a:rnd(.03,.09)})}}
+size();addEventListener('resize',size);
+// crack: polyline of segments, each with fill 0..1
+function newCrack(x0,y0,ang,len){var pts=[[x0,y0]],a=ang,px=x0,py=y0,n=Math.max(4,Math.round(len/14));
+ for(var i=0;i<n;i++){a+=rnd(-.45,.45);px+=Math.cos(a)*14;py+=Math.sin(a)*14;pts.push([px,py])}
+ var segs=[];for(i=0;i<pts.length-1;i++)segs.push({a:pts[i],b:pts[i+1],f:0,w:rnd(2,4.5)});
+ cracks.push({s:segs,born:performance.now()})}
+function autoCrack(){newCrack(rnd(.15,.85)*W,rnd(.35,.85)*H,Math.random()<.7?rnd(-.3,.3):rnd(1.2,1.9),rnd(80,220))}
+for(var i=0;i<3;i++)autoCrack();
+// bees: resin foragers (amber, sensitive) and others (sensitive rarely)
+var NB=Math.round(Math.min(70,Math.max(34,W*H/22000)));
+for(i=0;i<NB;i++){var r=i<Math.max(5,Math.round(NB*.12));
+ bees.push({x:rnd(0,W),y:rnd(0,H),a:rnd(0,6.28),v:rnd(22,38),resin:r,sens:r?.9:.06,load:r?1:0,work:null,ph:rnd(0,6.28)})}
+// hand
+var down=false,hp=null;
+function pos(e){var p=e.touches?e.touches[0]:e;return[p.clientX,p.clientY]}
+function hs(e){down=true;hp=pos(e);lastHand=performance.now()}
+function hm(e){if(!down)return;var q=pos(e);var dx=q[0]-hp[0],dy=q[1]-hp[1];var d=Math.hypot(dx,dy);
+ if(d>14){var c=cracks.length&&cracks[cracks.length-1];
+  if(c&&c.hand&&performance.now()-c.t<400){c.s.push({a:hp,b:q,f:0,w:rnd(2.5,5)});c.t=performance.now()}
+  else{cracks.push({s:[{a:hp,b:q,f:0,w:rnd(2.5,5)}],born:performance.now(),hand:1,t:performance.now()})}
+  hp=q;lastHand=performance.now()}
+ if(e.cancelable)e.preventDefault()}
+function he(){down=false}
+cv.addEventListener('mousedown',hs);addEventListener('mousemove',hm);addEventListener('mouseup',he);
+cv.addEventListener('touchstart',function(e){hs(e);e.preventDefault()},{passive:false});
+cv.addEventListener('touchmove',hm,{passive:false});addEventListener('touchend',he);
+function nearestOpen(b){var best=null,bd=1e9;for(var i=0;i<cracks.length;i++){var s=cracks[i].s;for(var j=0;j<s.length;j++){if(s[j].f>=1)continue;
+ var mx=(s[j].a[0]+s[j].b[0])/2,my=(s[j].a[1]+s[j].b[1])/2,d=Math.hypot(mx-b.x,my-b.y);if(d<bd){bd=d;best={seg:s[j],x:mx,y:my}}}}return best?{t:best,d:bd}:null}
+function step(dt,now){
+ if(now-lastAuto>(now-lastHand<15000?14000:5000)){autoCrack();lastAuto=now}
+ // keep at most ~18 cracks: drop old fully sealed
+ if(cracks.length>18){for(var i=0;i<cracks.length;i++){if(cracks[i].s.every(function(g){return g.f>=1})){cracks.splice(i,1);break}}if(cracks.length>24)cracks.shift()}
+ for(i=0;i<bees.length;i++){var b=bees[i];
+  if(b.work){var g=b.work.seg;if(g.f>=1){b.work=null}else{
+    var tx=(g.a[0]+g.b[0])/2+Math.sin(now/300+b.ph)*4,ty=(g.a[1]+g.b[1])/2+Math.cos(now/350+b.ph)*4;
+    var dx=tx-b.x,dy=ty-b.y,d=Math.hypot(dx,dy);b.a=Math.atan2(dy,dx);
+    if(d>3){b.x+=dx/d*Math.min(d,b.v*1.4*dt);b.y+=dy/d*Math.min(d,b.v*1.4*dt)}
+    else{var add=dt*.45*(b.resin?1:.5);g.f=Math.min(1,g.f+add);b.load-=add*.6;b.drip=(b.drip||0)+add;if(b.drip>.25){b.drip=0;drops++}
+     if(b.load<=0){b.work=null;b.away=rnd(2.5,5)}}}
+  }else if(b.away>0){b.away-=dt;b.a+=rnd(-.2,.2);b.x+=Math.cos(b.a)*b.v*1.6*dt;b.y+=Math.sin(b.a)*b.v*1.6*dt;if(b.away<=0)b.load=b.resin?1:.4}
+  else{b.a+=rnd(-1.6,1.6)*dt*2;b.x+=Math.cos(b.a)*b.v*dt;b.y+=Math.sin(b.a)*b.v*dt;
+   var n=nearestOpen(b);
+   if(n&&n.d<34&&b.load>0&&Math.random()<b.sens*dt*3){b.work=n.t}
+   else if(n&&b.resin&&b.load>0&&n.d<160){var ta=Math.atan2(n.t.y-b.y,n.t.x-b.x);b.a+=(((ta-b.a+9.42)%6.283)-3.14)*dt*.8}
+   if(!b.resin&&b.load<=0&&Math.random()<dt*.02)b.load=.4}
+  if(b.x<-10)b.x=W+10;if(b.x>W+10)b.x=-10;if(b.y<-10)b.y=H+10;if(b.y>H+10)b.y=-10}
+}
+function draw(now){
+ var gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#2a1a0e');gr.addColorStop(1,'#1a0f07');x.fillStyle=gr;x.fillRect(0,0,W,H);
+ x.lineWidth=1;for(var i=0;i<grain.length;i++){var p=grain[i].p;x.strokeStyle='rgba(120,80,45,'+grain[i].a+')';x.beginPath();x.moveTo(p[0][0],p[0][1]);for(var k=1;k<p.length;k++)x.lineTo(p[k][0],p[k][1]);x.stroke()}
+ var open=0;x.lineCap='round';
+ for(i=0;i<cracks.length;i++){var s=cracks[i].s,age=Math.min(1,(now-cracks[i].born)/700);
+  var op=0;for(var j=0;j<s.length;j++){var g=s[j];if(g.f<1)op=1;
+   x.strokeStyle='rgba(0,0,0,'+(.85*age*(1-g.f*.85))+')';x.lineWidth=g.w*age;x.beginPath();x.moveTo(g.a[0],g.a[1]);x.lineTo(g.b[0],g.b[1]);x.stroke();
+   if(g.f>0){x.strokeStyle='rgba('+(200+40*g.f|0)+','+(110+40*g.f|0)+',30,'+(.25+.7*g.f)+')';x.lineWidth=g.w*(.6+.9*g.f);x.beginPath();x.moveTo(g.a[0],g.a[1]);x.lineTo(g.b[0],g.b[1]);x.stroke()}}open+=op}
+ for(i=0;i<bees.length;i++){var b=bees[i];x.save();x.translate(b.x,b.y);x.rotate(b.a);x.scale(1.5,1.5);
+  var wf=Math.sin(now/40+b.ph)*.5+.5;x.fillStyle='rgba(230,230,240,'+(.18+.15*wf)+')';
+  x.beginPath();x.ellipse(-1,-4,4,2.2,-.5,0,6.28);x.ellipse(-1,4,4,2.2,.5,0,6.28);x.fill();
+  x.fillStyle=b.resin?'#f0a838':'#a88456';x.beginPath();x.ellipse(0,0,6,3.4,0,0,6.28);x.fill();
+  x.fillStyle='#2a1a0c';x.fillRect(-2.5,-3.4,1.4,6.8);x.fillRect(.6,-3.4,1.2,6.8);
+  if(b.resin&&b.load>0){x.fillStyle='rgba(255,190,70,'+(.4+.6*b.load)+')';x.beginPath();x.arc(-1,3.8,1.6+b.load,0,6.28);x.arc(-1,-3.8,1.6+b.load,0,6.28);x.fill()}
+  x.restore()}
+ if(down&&hp){x.strokeStyle='rgba(255,220,170,.35)';x.lineWidth=1.5;x.beginPath();x.arc(hp[0],hp[1],16,0,6.28);x.stroke()}
+ document.getElementById('n1').textContent=open;document.getElementById('n2').textContent=drops;
+}
+function loop(now){var dt=Math.min(.05,(now-last)/1000);last=now;step(dt,now);draw(now);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

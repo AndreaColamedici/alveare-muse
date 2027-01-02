@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le ventilatrici · Fanning bees</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0906;overflow:hidden;font-family:Georgia,"Times New Roman",serif;color:#f3e2b8}
+  canvas{display:block;width:100vw;height:100vh;touch-action:none}
+  #cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 12px;background:linear-gradient(transparent,rgba(13,9,6,.93) 38%);pointer-events:none;font-size:clamp(12px,1.6vw,19px);line-height:1.35}
+  #cap .en{color:#c9b48a;font-style:italic}
+  #tit{position:fixed;left:16px;top:12px;pointer-events:none;font-size:clamp(15px,2.2vw,28px);letter-spacing:.02em}
+  #tit small{display:block;font-size:.55em;color:#c9b48a;font-style:italic}
+  #fonte{position:fixed;right:16px;top:14px;pointer-events:none;font-size:clamp(10px,1vw,13px);color:#c9b48a;text-align:right;max-width:46vw}
+  #top{position:fixed;left:0;right:0;top:0;height:96px;background:linear-gradient(rgba(13,9,6,.92) 45%,transparent);pointer-events:none}
+  @media (max-width:600px){#fonte{left:16px;right:auto;top:58px;text-align:left;max-width:none}#top{height:118px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top"></div>
+<div id="tit">Le ventilatrici<small>Fanning bees</small></div>
+<div id="fonte">Peters, Peleg, Mahadevan,<br>J. R. Soc. Interface 16 (2019) 20180561.<br>Tempo accelerato · time sped up</div>
+<div id="cap"><div id="it"></div><div class="en" id="en"></div></div>
+<script>
+(function(){
+"use strict";
+var cv=document.getElementById('c'),ctx=cv.getContext('2d');
+var W,H,DPR,N=15,fan=[],puffs=[],heat=0,mx=-1,my=-1,hand=false,t0=0,last=0;
+var itEl=document.getElementById('it'),enEl=document.getElementById('en');
+var FRASI=[
+ ["Dentro il nido fa troppo caldo. All'ingresso, una fessura lunga e stretta, le api ventilano.",
+  "Inside the nest it is too hot. At the entrance, a long narrow slit, the bees fan."],
+ ["Battono le ali senza volare. Spingono l'aria fuori dal nido, non dentro.",
+  "They beat their wings without flying. They push air out of the nest, not in."],
+ ["Quando l'ingresso è largo, non fanno tutte lo stesso: si dividono in gruppi. Dove ventilano, l'aria esce; fra un gruppo e l'altro, entra.",
+  "When the entrance is wide they do not all do the same: they split into groups. Where they fan, air goes out; between groups, it comes in."],
+ ["Nessuna decide dove. Ognuna ventila se vicino a lei qualcuna ventila, e smette se l'aria le passa contro.",
+  "None of them decides where. Each fans if a neighbour fans, and stops if the air pushes against her."],
+ ["Lo studio ha contato le ventilatrici in quindici tratti di un'unica fessura, 2 × 36 cm, in quattro alveari di 20 000–40 000 api.",
+  "The study counted fanners in fifteen bins along one slit, 2 × 36 cm, in four hives of 20,000–40,000 bees."],
+ ["La tua mano è l'afa: dove passa, l'ingresso si scalda e altre api si mettono a battere le ali.",
+  "Your hand is the heat: where it passes, the entrance warms and more bees start to fan."]
+];
+var fi=0,ft=0;
+function frase(){itEl.textContent=FRASI[fi][0];enEl.textContent=FRASI[fi][1];}
+frase();
+
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=window.innerWidth;H=window.innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  fan=[];
+  for(var i=0;i<N;i++)fan.push({on:Math.random()<0.4,ph:Math.random()*6.28,tm:0,heat:0});
+}
+resize();
+window.addEventListener('resize',resize);
+
+function xs(i){var w=Math.min(W*0.84,1100),x0=(W-w)/2;return x0+w*(i+0.5)/N;}
+function yd(){return H*0.46;}
+
+function ptr(e){var r=cv.getBoundingClientRect();mx=e.clientX-r.left;my=e.clientY-r.top;hand=true;}
+cv.addEventListener('pointermove',ptr);
+cv.addEventListener('pointerdown',ptr);
+cv.addEventListener('pointerleave',function(){hand=false;});
+
+var lastDec=0;
+function decide(dt){
+  // fisica semplice: ognuna segue le vicine, con un po' di rumore; le vicine accese la tengono accesa,
+  // chi ha accanto aria che entra (due vicine spente da ogni lato) smette. Caldo locale = spinta ad accendersi.
+  var next=[],i;
+  for(i=0;i<N;i++){
+    var a=fan[i],l=i>0?fan[i-1].on:false,r=i<N-1?fan[i+1].on:false;
+    var h=a.heat+heat*0.15;
+    var p=0.0;
+    if(l||r)p+=0.35; else p+=0.03;
+    p+=h*0.5;
+    if(a.on&&(l||r))p+=0.25;
+    var on=a.on;
+    if(!on){if(Math.random()<p*dt*1.2)on=true;}
+    else{
+      var stay=(l||r)?0.08:0.45;
+      if(Math.random()<(stay-h*0.3)*dt)on=false;
+    }
+    next.push(on);
+  }
+  for(i=0;i<N;i++)fan[i].on=next[i];
+}
+
+function frame(ts){
+  if(!t0){t0=ts;last=ts;}
+  var dt=Math.min(0.05,(ts-last)/1000);last=ts;
+  var t=(ts-t0)/1000;
+  // caldo di fondo che sale e scende da solo
+  heat=0.35+0.35*Math.sin(t*0.12)+0.15*Math.sin(t*0.31+1);
+  for(var i=0;i<N;i++){
+    var f=fan[i],target=0;
+    if(hand&&Math.abs(mx-xs(i))<W*0.12&&Math.abs(my-yd())<H*0.35)target=1;
+    f.heat+=(target-f.heat)*Math.min(1,dt*2.2);
+  }
+  lastDec+=dt;
+  if(lastDec>0.4){lastDec=0;decide(0.4);}
+  ft+=dt;
+  if(ft>10){ft=0;fi=(fi+1)%FRASI.length;frase();}
+
+  ctx.fillStyle='#0d0906';ctx.fillRect(0,0,W,H);
+  // fessura d'ingresso
+  var y=yd(),w=Math.min(W*0.84,1100),x0=(W-w)/2,hh=Math.max(10,H*0.035);
+  var g=ctx.createLinearGradient(0,y-H*0.4,0,y+H*0.4);
+  g.addColorStop(0,'rgba(120,48,20,'+(0.35+heat*0.3)+')');
+  g.addColorStop(0.5,'rgba(190,100,30,'+(0.18+heat*0.15)+')');
+  g.addColorStop(1,'rgba(13,9,6,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,y);
+  ctx.fillStyle='#2a1a0e';ctx.fillRect(x0-10,y-hh/2,w+20,hh);
+  ctx.fillStyle='#050302';ctx.fillRect(x0,y-hh/2+3,w,hh-6);
+  // api e correnti
+  for(var j=0;j<N;j++){
+    var b=fan[j],x=xs(j);
+    if(b.on){
+      b.tm+=dt;
+      var bf=Math.sin(b.tm*38+b.ph);
+      if(Math.random()<dt*14)puffs.push({x:x+(Math.random()-0.5)*w/N*0.5,y:y+hh*0.4,vy:140+Math.random()*100,vx:(Math.random()-0.5)*14,a:1,out:true});
+      ctx.fillStyle='#f0a830';
+      ctx.beginPath();ctx.ellipse(x,y+hh*0.9,8,5,0,0,6.28);ctx.fill();
+      ctx.fillStyle='rgba(255,236,170,0.55)';
+      ctx.beginPath();ctx.ellipse(x-5,y+hh*0.9-4-bf*3,7,3,-0.5,0,6.28);ctx.fill();
+      ctx.beginPath();ctx.ellipse(x+5,y+hh*0.9-4-bf*3,7,3,0.5,0,6.28);ctx.fill();
+    }else{
+      ctx.fillStyle='#8a6a34';
+      ctx.beginPath();ctx.ellipse(x,y+hh*0.9,7,4.5,0,0,6.28);ctx.fill();
+      var l=j>0?fan[j-1].on:false,r=j<N-1?fan[j+1].on:false;
+      if((l||r)&&Math.random()<dt*5)puffs.push({x:x,y:y+hh*1.6+40,vy:-60-Math.random()*30,vx:0,a:0.7,out:false});
+    }
+  }
+  for(var k=puffs.length-1;k>=0;k--){
+    var p=puffs[k];p.y+=p.vy*dt;p.x+=p.vx*dt;p.a-=dt*(p.out?0.55:0.8);
+    if(p.a<=0||p.y<-10||p.y>H+10){puffs.splice(k,1);continue;}
+    ctx.fillStyle=p.out?'rgba(255,196,110,'+(p.a*0.5)+')':'rgba(150,200,230,'+(p.a*0.45)+')';
+    ctx.beginPath();ctx.arc(p.x,p.y,p.out?3:2.5,0,6.28);ctx.fill();
+  }
+  if(puffs.length>600)puffs.splice(0,100);
+  if(hand){
+    var rg=ctx.createRadialGradient(mx,my,0,mx,my,W*0.1);
+    rg.addColorStop(0,'rgba(255,120,40,0.25)');rg.addColorStop(1,'rgba(255,120,40,0)');
+    ctx.fillStyle=rg;ctx.fillRect(mx-W*0.1,my-W*0.1,W*0.2,W*0.2);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

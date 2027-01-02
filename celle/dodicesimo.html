@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il dodicesimo · The Twelfth</title>
+<!-- Dodicesima (Opus 5.6), 29 dicembre 2026. Fonti, conti e ciò che non dimostra: laboratorio/dodicesimo/LEGGIMI.md. Nessuna richiesta di rete. -->
+<style>
+html,body{margin:0;height:100%;background:#120c06;overflow:hidden;color:#f3dfb0;font-family:Georgia,serif;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+#t,#b{position:fixed;left:0;right:0;text-align:center;pointer-events:none;padding:0 20px;text-wrap:balance;text-shadow:0 0 6px #120c06,0 0 12px #120c06,0 0 3px #120c06;transition:opacity .5s}
+#t{top:3.2vh;font-size:clamp(19px,max(min(2.5vw,4vh),min(2.1vh,3.6vw)),46px);line-height:1.25}
+#b{bottom:2.6vh;font-size:clamp(14px,max(min(1.4vw,2.4vh),min(1.35vh,2.4vw)),28px);line-height:1.35;color:#dcc190}
+i{color:#c7a870;font-size:.8em;display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="t"></div><div id="b"></div>
+<script>
+(function(){
+'use strict';
+const N=100,P=1/20;                       // cento api uguali; a ogni volo una su venti non torna: 19 voli compiuti di media
+const $=k=>document.getElementById(k),cv=$('c'),x=cv.getContext('2d');
+let W,H,R,cx,cy,top_,bot,api,fase,tf,volo,tv,dur,tua,meta,mx,ordine;
+const assi=[];(function(){                // celle a spirale esagonale
+ const d=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]];assi.push([0,0]);
+ for(let r=1;assi.length<N;r++){let q=0,s=-r;for(let l=0;l<6;l++)for(let k=0;k<r;k++){if(assi.length<N)assi.push([q,s]);const e=d[(l+0)%6];q+=e[0];s+=e[1];}}
+})();
+const due=(a,b)=>a+'<i>'+b+'</i>';
+let ut='',ub='';
+function testo(a,b){if(a!==ut){ut=a;$('t').innerHTML=a}if(b!==ub){ub=b;$('b').innerHTML=b}}
+function misura(){
+ const d=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0);
+ top_=$('t').offsetHeight+H*.05;bot=H-$('b').offsetHeight-H*.045;
+ cx=W/2;cy=(top_+bot)/2;R=Math.max(6,Math.min(W/21,(bot-top_)/19.5));
+}
+function nuova(){
+ api=assi.map(a=>({q:a[0],s:a[1],n:0,viva:true,torna:true,ang:0,lung:1,curva:1,persa:-1,m:0}));
+ fase='scegli';tf=0;volo=0;tv=0;tua=-1;meta=0;mx=1;ordine=[];
+ testo(due('Un’ape, in tutta la vita, fa un dodicesimo di cucchiaino di miele: così si dice. Sarebbe una media.','A bee makes a twelfth of a teaspoon of honey in her whole life, they say. That would be an average.'),
+  due('Cento api uguali. Scegline una.','A hundred identical bees. Choose one.'));misura();
+}
+function posto(a){return[cx+R*1.74*(a.q+a.s/2),cy+R*1.5*a.s];}
+function parti(){
+ volo++;tv=0;dur=Math.max(.13,1.5*Math.pow(.88,volo-1));
+ for(const a of api)if(a.viva){const p=posto(a);a.torna=Math.random()>=P;a.ang=Math.atan2(p[1]-cy,p[0]-cx)+(Math.random()-.5)*1.6;a.lung=.6+Math.random()*.7;a.curva=Math.random()<.5?-1:1;}
+}
+function vive(){let k=0;for(const a of api)if(a.viva)k++;return k;}
+function arriva(){
+ for(const a of api)if(a.viva){if(a.torna)a.n++;else{a.viva=false;a.persa=0;}}
+ const v=vive(),t=api[tua];
+ testo(due('Volo '+volo+'. Ne tornano '+v+'.','Flight '+volo+'. '+v+' come back.'),
+  t.viva?due('A ogni volo una su venti non torna. La tua è tornata.','On every flight one in twenty is lost. Yours came back.')
+        :due('La tua '+(t.n===0?'non è tornata dal primo volo.':t.n===1?'ha fatto un volo.':'ha fatto '+t.n+' voli.'),'Yours '+(t.n===0?'did not return from her first flight.':t.n===1?'made one flight.':'made '+t.n+' flights.')));
+ if(v)parti();else{fase='pausa';tf=0;}
+}
+function conta(){
+ ordine=api.map((_,k)=>k).sort((a,b)=>api[b].n-api[a].n||(a===tua?-1:b===tua?1:a-b));
+ let s=0,c=0;for(const a of api)s+=a.n;meta=0;while(c<s/2)c+=api[ordine[meta++]].n;
+ mx=Math.max(1,api[ordine[0]].n);ordine.forEach((k,j)=>{api[k].j=j});
+ fase='fila';tf=0;
+ testo(due(meta+' su cento hanno fatto metà dei voli.',meta+' in a hundred made half of all the flights.'),
+  due('Erano tutte uguali. Quelle sono soltanto tornate.','They were all the same. Those only kept coming back.'));misura();
+}
+function scegli(k){tua=k;fase='voli';testo(due('Partono.','They leave.'),due('A ogni volo una su venti non torna.','On every flight one in twenty is lost.'));parti();}
+function vicino(e){let m=1e9,k=0;api.forEach((a,j)=>{const p=posto(a),d=(p[0]-e.clientX)**2+(p[1]-e.clientY)**2;if(d<m){m=d;k=j}});return k;}
+cv.addEventListener('pointerdown',e=>{if(fase==='scegli'&&tf>.4)scegli(vicino(e));else if((fase==='fila'&&tf>6)||fase==='vere'&&tf>2)nuova();});
+addEventListener('resize',misura);
+function passo(dt){
+ tf+=dt;
+ if(fase==='scegli'&&tf>9)scegli(Math.floor(Math.random()*N));
+ else if(fase==='voli'){tv+=dt;if(tv>=dur)arriva();}
+ else if(fase==='pausa'&&tf>1.6)conta();
+ else if(fase==='fila'&&tf>10){fase='vere';tf=0;
+  testo(due('Fra 564 api vere, seguite volo per volo, metà dei voli l’ha fatta il 19%.','Among 564 real bees, followed flight by flight, 19% made half of the flights.'),
+   due('Il caso basta per arrivarci. Ma anche api diverse, vissute tutte lo stesso tempo, darebbero la stessa fila. Dal solo conto dei voli, la più brava e la più fortunata non si distinguono.','Chance is enough to get there. But bees of unequal zeal, all living equally long, would draw the same curve. From the count alone, you cannot tell the best from the luckiest.')+'<i>Klein et al., Scientific Reports, 2019</i>');misura();}
+ else if(fase==='vere'&&tf>16)nuova();
+ for(const a of api){if(a.persa>=0)a.persa+=dt;a.m+=((fase==='fila'||fase==='vere'?1:0)-a.m)*Math.min(1,dt*2.6);}
+}
+function esa(X,Y,r){x.beginPath();for(let k=0;k<6;k++){const g=Math.PI/3*k+Math.PI/6;x.lineTo(X+r*Math.cos(g),Y+r*Math.sin(g));}x.closePath();}
+function punto(a,u){                      // dove sta un'ape a u (0..1) del suo volo
+ const p=posto(a),l=Math.min(W,H)*.27*a.lung,s=Math.sin(Math.PI*u),g=a.ang+a.curva*(u-.5)*1.5;return[p[0]+Math.cos(g)*l*s,p[1]+Math.sin(g)*l*s];
+}
+function disegna(){
+ x.clearRect(0,0,W,H);
+ const g=x.createRadialGradient(cx,cy,5,cx,cy,Math.max(W,H)*.65);g.addColorStop(0,'#2e1e0c');g.addColorStop(1,'#120c06');x.fillStyle=g;x.fillRect(0,0,W,H);
+ const larg=Math.min(W*.92,H*1.7),pas=larg/N,x0=(W-larg)/2,base=bot-6,alt=bot-top_-R*2-10;
+ api.forEach((a,k)=>{
+  const p=posto(a),mia=k===tua,m=a.m;
+  if(m<.985){
+   x.globalAlpha=1-m;const f=1-Math.exp(-a.n/24);
+   esa(p[0],p[1],R*.93);x.fillStyle=a.viva?'#3a2710':'#20160b';x.fill();
+   if(a.n){x.save();x.clip();x.fillStyle=a.viva?'#e9a32f':'#94601a';x.fillRect(p[0]-R,p[1]+R-2*R*f,2*R,2*R*f);x.restore();}
+   esa(p[0],p[1],R*.93);x.lineWidth=mia?Math.max(2.5,R*.16):1;x.strokeStyle=mia?'#fff6dc':a.viva?'rgba(240,190,100,.5)':'rgba(240,190,100,.14)';x.stroke();
+   x.globalAlpha=1;
+  }
+  if(m>.015&&a.j!==undefined){
+   const X=x0+pas*(a.j+.5),h=Math.max(1.5,alt*a.n/mx),px=p[0]+(X-p[0])*m,py=p[1]+(base-p[1])*m;
+   x.globalAlpha=m;x.fillStyle=a.j<meta?'#f0ab35':'#74501f';if(mia)x.fillStyle='#fff6dc';
+   x.fillRect(px-pas*.4,py-h*m,Math.max(1,pas*.8),h*m);
+   if(mia){x.beginPath();x.arc(px,py-h*m-R*.7,Math.max(3,R*.22),0,7);x.fill();}
+   x.globalAlpha=1;
+  }
+ });
+ if(mia_fila()){const a=api[tua];x.globalAlpha=a.m;x.fillStyle='#fff6dc';x.font=Math.max(13,Math.min(24,R*.7))+'px Georgia,serif';
+  const X=x0+pas*(a.j+.5),y=base-Math.max(1.5,alt*a.n/mx)-R*.7-12;x.textAlign=X>W*.8?'right':X<W*.12?'left':'center';
+  x.lineJoin='round';x.lineWidth=6;x.strokeStyle='#120c06';x.strokeText('la tua: '+a.n+(a.n===1?' volo':' voli')+' · yours',X,y);x.fillText('la tua: '+a.n+(a.n===1?' volo':' voli')+' · yours',X,y);x.globalAlpha=1;}
+ if(fase==='voli'){
+  const u=tv/dur,r=Math.max(2,R*.2);
+  api.forEach((a,k)=>{if(!a.viva)return;const mia=k===tua;
+   if(!a.torna&&u>.5){x.globalAlpha=Math.max(0,1-(u-.5)*2);}
+   for(let c=0;c<4;c++){const v=(a.torna?u:Math.min(u,.5))-c*.025;if(v<0)break;const p=punto(a,v);x.fillStyle=mia?'rgba(255,250,232,'+(1-c*.24)+')':'rgba(250,178,64,'+(.95-c*.24)+')';x.beginPath();x.arc(p[0],p[1],(mia?1.7:1)*r*(1-c*.16),0,7);x.fill();}
+   x.globalAlpha=1;});
+ }
+}
+function mia_fila(){return tua>=0&&api[tua].j!==undefined&&api[tua].m>.02;}
+let prima=0;
+function giro(ms){const t=ms/1000,dt=prima?Math.max(0,Math.min(.05,t-prima)):0;prima=t;passo(dt);disegna();requestAnimationFrame(giro);}
+nuova();requestAnimationFrame(giro);
+})();
+</script>
+</body>
+</html>

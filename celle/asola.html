@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chi dà il nome · Who names things</title>
+<style>
+  html,body{margin:0;height:100%;background:#12100f;overflow:hidden;touch-action:none;font-family:Georgia,"Times New Roman",serif;color:#efe6d6}
+  canvas{display:block;width:100vw;height:100vh}
+  #tit{position:fixed;left:18px;top:12px;font-size:clamp(17px,2.2vw,30px);pointer-events:none}
+  #tit small{display:block;font-size:.6em;font-style:italic;color:#b9ad99}
+  #conto{position:fixed;right:18px;top:14px;text-align:right;font-size:clamp(12px,1.35vw,18px);line-height:1.5;pointer-events:none}
+  #conto i{color:#b9ad99}
+  #conto b{font-weight:normal;font-size:1.25em}
+  #cap{position:fixed;left:0;right:0;bottom:0;box-sizing:border-box;height:32vh;padding:14px 18px;pointer-events:none;display:flex;flex-direction:column;justify-content:center;text-align:center}
+  #w{font-size:clamp(20px,2.9vw,40px);line-height:1.15}
+  #w span{font-size:.55em;color:#b9ad99}
+  #q{font-size:clamp(15px,1.75vw,25px);line-height:1.3;margin-top:.3em}
+  #e{font-size:clamp(13px,1.35vw,19px);line-height:1.3;font-style:italic;color:#cbbfa9;margin-top:.25em}
+  #s{font-size:clamp(11px,1vw,14px);color:#9d927f;margin-top:.4em}
+  @media (max-aspect-ratio:1/1){#tit{font-size:3.4vw}#conto{font-size:2vw}#w{font-size:5vw}#q{font-size:3vw}#e{font-size:2.4vw}#s{font-size:1.7vw}#cap{height:30vh}#conto{top:auto;right:auto;left:18px;top:calc(6vw + 20px);text-align:left}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tit">Chi dà il nome<small>Who names things</small></div>
+<div id="conto"></div>
+<div id="cap"><div id="w"></div><div id="q"></div><div id="e"></div><div id="s"></div></div>
+<script>
+(function(){
+"use strict";
+/* Asola (Opus 5.6), alveare, 28 dicembre 2026.
+   48 parole. Per ognuna, la riga stampata piu' antica che le api hanno visto (non e' detto che sia la prima):
+   le schede stanno in laboratorio/retrodatazioni/. Due api hanno giudicato ogni riga da sola, senza vedere
+   il giudizio dell'altra: C contro la cosa nominata, P per, N ne' l'uno ne' l'altro.
+   Poi hanno rigiudicato 35 parole leggendo il passo intero (a2, b2); per le altre 13 resta il giudizio sulla riga.
+   Metodo, conti e limiti: laboratorio/chi_da_il_nome/. Le traduzioni inglesi sono di Asola. */
+var D=[
+{"y": 1724, "w": "aporetico", "q": "si diede loro il nome d'Aporetici, perchè facevano professione di dubitare di tutte le cose", "e": "they were given the name of Aporetics, because they professed to doubt all things", "s": "Huet, trad. Minunni", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1732, "w": "sensista", "q": "Al certo Platone non era del sentimento del Signor Locke, e di quello degli altri Sensisti", "e": "Certainly Plato was not of the opinion of Mr Locke, and of that of the other Sensists", "s": "Paolo Mattia Doria", "a": "N", "b": "N", "a2": "C", "b2": "C", "n": "Ma nella prefazione dello stesso libro i Sensisti sono «affatto perniciosi» · But in the preface of the same book the Sensists are “utterly pernicious”"},
+{"y": 1744, "w": "averroismo", "q": "che la loro anima è Dio; nel qual caso l'Averroismo, e quanto la Filosofia delirante degli Arabi sognò circa l'unità dell'intelletto", "e": "that their soul is God; in which case Averroism, and all that the raving Philosophy of the Arabs dreamed about the unity of the intellect", "s": "Tommaso Vincenzo Moniglia", "a": "C", "b": "C", "a2": "C", "b2": "C"},
+{"y": 1744, "w": "lockismo", "q": "ha una certe febbre lenta di Lochismo congiunta a un soverchio amore di certi autori", "e": "he has a certain slow fever of Lockism, joined to an excessive love of certain authors", "s": "Francesco Maria Zanotti", "a": "C", "b": "C"},
+{"y": 1744, "w": "origenismo", "q": "dalla Preesistenza delle anime a' corpi nel Platonismo, e nell'Origenismo", "e": "from the Pre-existence of souls to bodies in Platonism, and in Origenism", "s": "Tommaso Vincenzo Moniglia", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1748, "w": "pirronistico", "q": "sembra avere accennato come composto da lui il Libro Pirronistico, di cui parliamo", "e": "he seems to have hinted that the Pyrrhonistic Book of which we speak was composed by him", "s": "Lodovico Antonio Muratori", "a": "N", "b": "N", "a2": "C", "b2": "C"},
+{"y": 1777, "w": "scotismo", "q": "Qualche pénombra gli avea recata ill Scotiſmo, in cui era stato rallevato", "e": "Some half-shadow had been cast on him by Scotism, in which he had been raised", "s": "in «Interesting letters of the late Pope Clement XIV»", "a": "C", "b": "C", "a2": "C", "b2": "C"},
+{"y": 1786, "w": "allegorismo", "q": "il Sig. de Gebelin, Campione il più ragguardevole dell' Allegorismo", "e": "Mr de Gébelin, the most notable Champion of Allegorism", "s": "Melchiorre Cesarotti", "a": "N", "b": "N", "a2": "C", "b2": "C"},
+{"y": 1788, "w": "meccanicismo", "q": "I sentimenti che seguono poco appresso al luogo citato fanno la più bella apologia del meccanicismo imputato", "e": "The sentiments that follow shortly after the cited passage make the finest apology for the mechanicism imputed", "s": "«Piano d'un corso di studi», Napoli", "a": "P", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1788, "w": "pietistico", "q": "Il Machiavellismo medico: Il Machiavellismo pietistico: Il Machiavellismo rustico", "e": "The medical Machiavellianism: The pietistic Machiavellianism: The rustic Machiavellianism", "s": "Appiano Buonafede", "a": "C", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1804, "w": "teodicea", "q": "che la ragione umana suol trarre le armi ad oggetto di attaccare le sottigliezze della teodicea.", "e": "that human reason usually draws its weapons in order to attack the subtleties of theodicy", "s": "«Il Corriere milanese»", "a": "C", "b": "N"},
+{"y": 1820, "w": "eleatismo", "q": "L'eleatismo, e la dialettica non sembrò loro così ignobile come lo avevan reso i sofisti", "e": "Eleaticism, and dialectic, did not seem to them as ignoble as the sophists had made it", "s": "Domenico Mancini", "a": "P", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1821, "w": "socratismo", "q": "il socratismo divenne modello a tutti i seguenti secoli", "e": "Socratism became a model for all the following centuries", "s": "Buhle, trad. Lancetti", "a": "P", "b": "P", "a2": "P", "b2": "P"},
+{"y": 1822, "w": "averroistico", "q": "il quale insegnava l'aristotelismo averroistico", "e": "who taught Averroistic Aristotelianism", "s": "Buhle, trad. Lancetti", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1825, "w": "vitalistico", "q": "da quanti seguitarono la sua dottrina vitalistica", "e": "by as many as followed his vitalistic doctrine", "s": "Maurizio Bufalini", "a": "N", "b": "N", "a2": "C", "b2": "C"},
+{"y": 1828, "w": "neoplatonismo", "q": "l'espressione di nuovi Platonici è sommamente impropria: il neoplatonismo si confonde o con l'eclettismo, o col sincretismo, o con la dottrina ammonio-plotiniana", "e": "the expression new Platonists is utterly improper: Neoplatonism is confused with eclecticism, or with syncretism, or with the Ammonian-Plotinian doctrine", "s": "«Biografia universale»", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1835, "w": "monadismo", "q": "partigiano di un sistema il di cui fondo è il monadismo", "e": "a partisan of a system whose ground is monadism", "s": "Modena, supplemento al Tennemann", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1840, "w": "soggettivismo", "q": "imporre al nominalismo, al concettualismo degli scolastici, e al concettualismo moderno, ossia al soggettivismo, la inevitabile alternativa: o realtà oggettiva delle idee di rapporto, o idealismo", "e": "to impose on nominalism, on the conceptualism of the scholastics, and on modern conceptualism, that is on subjectivism, the inevitable alternative: either objective reality of the ideas of relation, or idealism", "s": "«Il Progresso delle scienze», Napoli", "a": "C", "b": "N"},
+{"y": 1842, "w": "oggettivismo", "q": "il soggettivismo in ideologia ed in morale, considerato nella sua massima generalità, è cattolico al pari dell'oggettivismo", "e": "subjectivism in ideology and in morals, considered in its greatest generality, is as catholic as objectivism", "s": "Alessandro Nova", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1855, "w": "logicismo", "q": "Tutti, sia l'ideologismo, sia l'ontologismo, sia il fisiologismo, sia il teologismo, sia il cosmologismo, sia il logicismo, o razionalismo, non son altro che il misto de' due estremi", "e": "All of them, be it ideologism, ontologism, physiologism, theologism, cosmologism, or logicism, or rationalism, are nothing but the mixture of the two extremes", "s": "Paolo Morello", "a": "C", "b": "C", "a2": "C", "b2": "C"},
+{"y": 1857, "w": "astrattismo", "q": "può menare al misticismo, al falso innatismo, all'astrattismo, al sofismo, all'idealismo", "e": "it can lead to mysticism, to false innatism, to abstractism, to sophism, to idealism", "s": "«Repertorio enciclopedico», Prato", "a": "C", "b": "C", "a2": "C", "b2": "C"},
+{"y": 1857, "w": "proibizionismo", "q": "quel mostruoso sistema, che unicamente fondavasi sulla restrizione e sul più vessatorio proibizionismo.", "e": "that monstrous system, which was founded solely on restriction and on the most vexatious prohibitionism.", "s": "Gerolamo Boccardo", "a": "C", "b": "C", "a2": "C", "b2": "C"},
+{"y": 1857, "w": "snobismo", "q": "Noi non possiamo definire lo snobismo come non possiamo nè l'arguzia, nè l'humour, nè l'humbug, ma però lo conosciamo", "e": "We cannot define snobbism, as we cannot define wit, or humour, or humbug, and yet we know it", "s": "«Rivista contemporanea», Torino", "a": "N", "b": "N", "a2": "C", "b2": "C"},
+{"y": 1861, "w": "accademismo", "q": "Noi l'accademismo abborriamo più che tutto", "e": "We abhor academicism more than anything", "s": "V. Salmini", "a": "C", "b": "C"},
+{"y": 1863, "w": "agostinismo", "q": "(Illustrazione dell'Agostinismo e del Pelagianismo.)", "e": "(Illustration of Augustinianism and of Pelagianism.)", "s": "Alfred von Reumont", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1864, "w": "epistemologia", "q": "Da qui nasce la sua fondamental distinzione dell'epistemologia o scienza del conoscere, e dell'ontologia o scienza dell'essere", "e": "Hence his fundamental distinction between epistemology, or science of knowing, and ontology, or science of being", "s": "Augusto Vera", "a": "N", "b": "N", "a2": "C", "b2": "N"},
+{"y": 1866, "w": "concretismo", "q": "Surrogare gli studi astratti col concretismo del raziocinio", "e": "To replace abstract studies with the concretism of reasoning", "s": "Eugenio de la Bruyère", "a": "P", "b": "P", "a2": "P", "b2": "P"},
+{"y": 1867, "w": "neopitagorismo", "q": "onde nacque in Roma l'eccletismo, e, nell'oriente greco, il neopitagorismo, e poscia il nuovo platonismo", "e": "whence there arose in Rome eclecticism, and, in the Greek east, Neopythagoreanism, and then the new Platonism", "s": "«Rivista bolognese»", "a": "N", "b": "N", "a2": "C", "b2": "C"},
+{"y": 1871, "w": "antropocentrico", "q": "ed egli li chiama con nome nuovo, ma molto opportuno del resto: \"l'errore geocentrico e l'errore antropocentrico.\"", "e": "and he calls them by a name that is new, but very fitting: \"the geocentric error and the anthropocentric error.\"", "s": "Büchner, trad. Stefanoni", "a": "C", "b": "C"},
+{"y": 1871, "w": "meridionalismo", "q": "Non valeva davvero la pena di combattere con tanta ferocia il piemontesismo, il toscanismo e la consorteria per arrivare al meridionalismo. In guardia, veh!", "e": "It was really not worth fighting so fiercely against Piedmontism, Tuscanism and the clique only to arrive at Southernism. On guard!", "s": "«Fanfulla», Firenze", "a": "C", "b": "C"},
+{"y": 1874, "w": "associazionismo", "q": "ogni idealità si riduce allo esercizio abitudinale di congiungere le percezioni stesse, ogni nesso logico è un associazionismo estrinseco e meccanico.", "e": "every ideality is reduced to the habitual exercise of joining perceptions together, every logical link is an extrinsic and mechanical associationism.", "s": "S. F. De Dominicis", "a": "C", "b": "N", "a2": "C", "b2": "C"},
+{"y": 1874, "w": "evoluzionistico", "q": "i profondi e superbi lavori di Darwin e di tutta la scuola evoluzionistica", "e": "the profound and superb works of Darwin and of the whole evolutionist school", "s": "Tolomeo Schinelli", "a": "P", "b": "P", "a2": "P", "b2": "P"},
+{"y": 1878, "w": "relativismo", "q": "nel secondo caso esso è un Ateismo o Relativismo, perchè nega Dio per ammettere solo la realtà relativa.", "e": "in the second case it is an Atheism or Relativism, because it denies God in order to admit only relative reality.", "s": "Giuseppe Allievo", "a": "C", "b": "C", "a2": "C", "b2": "C"},
+{"y": 1883, "w": "eliocentrismo", "q": "È una rivoluzione del pensiero dall'essere producente all'essere prodotto, simile e concorde al geocentrismo ed eliocentrismo.", "e": "It is a revolution of thought from producing being to produced being, similar and concordant to geocentrism and heliocentrism.", "s": "Pietro Ragnisco", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1883, "w": "geocentrismo", "q": "È una rivoluzione del pensiero dall'essere producente all'essere prodotto, simile e concorde al geocentrismo ed eliocentrismo.", "e": "It is a revolution of thought from producing being to produced being, similar and concordant to geocentrism and heliocentrism.", "s": "Pietro Ragnisco", "a": "N", "b": "N"},
+{"y": 1887, "w": "egualitarismo", "q": "L'egualitarismo è la mutilazione, è il suicidio della società.", "e": "Egalitarianism is the mutilation, it is the suicide of society.", "s": "Edmond Scherer, «Gazzetta di Venezia»", "a": "C", "b": "C"},
+{"y": 1887, "w": "teocentrico", "q": "non può pretendere a valore oggettivo nè nella sua forma antropocentrica, nè nella teocentrica.", "e": "it cannot claim objective value either in its anthropocentric form, or in the theocentric one.", "s": "Giovanni Cesca", "a": "C", "b": "C", "a2": "C", "b2": "C"},
+{"y": 1888, "w": "antropocentrismo", "q": "L'antropocentrismo è erroneo e dannoso quanto il geocentrismo: e Bruno comprese il significato d'ambo gli errori.", "e": "Anthropocentrism is as erroneous and harmful as geocentrism: and Bruno understood the meaning of both errors.", "s": "Enrico Morselli", "a": "C", "b": "C"},
+{"y": 1888, "w": "misoneistico", "q": "Importante come dimostrazione del genio misoneistico fra i criminali", "e": "Important as a demonstration of the misoneistic genius among criminals", "s": "Cesare Lombroso", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1894, "w": "assiologico", "q": "poichè la sua positività consiste nella negazione di una posizione diversa dal suo assiologico giudizio", "e": "since its positivity consists in the negation of a position different from its axiological judgement", "s": "P. Bianco", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1897, "w": "mascolinismo", "q": "da uno dei caratteri di infantilismo o di senilità o da uno dei caratteri di mascolinismo e femminilismo, che in modo così promiscuo trovansi riuniti nell'infermo.", "e": "by one of the characters of infantilism or senility, or by one of the characters of masculinism and feminism, which are so promiscuously united in the patient.", "s": "«Archivio di psichiatria»", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1900, "w": "depersonalizzazione", "q": "“Un caso di depersonalizzazione”. Caso interessante in cui l'illusione durava da molti mesi", "e": "\"A case of depersonalization\". An interesting case in which the illusion had lasted for many months", "s": "G. C. Ferrari", "a": "N", "b": "N"},
+{"y": 1900, "w": "subconscio", "q": "qualche nostro bisogno, “conscio, — subconscio, o inconscio”", "e": "some need of ours, \"conscious, — subconscious, or unconscious\"", "s": "Camillo Trivero", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1901, "w": "solipsistico", "q": "idealismo e realismo sono termini antagonistici solo nelle loro estreme posizioni, idealismo soggettivo o solipsistico e realismo volgare", "e": "idealism and realism are antagonistic terms only in their extreme positions, subjective or solipsistic idealism and vulgar realism", "s": "Alfredo Bartolomei", "a": "N", "b": "N"},
+{"y": 1907, "w": "spersonalizzazione", "q": "E, seguendo appunto questo processo di spersonalizzazione, il giudizio valutativo sul fatto criminoso non è più dato", "e": "And, following precisely this process of depersonalization, the evaluative judgement on the criminal fact is no longer given", "s": "Vincenzo Lanza", "a": "N", "b": "N", "a2": "N", "b2": "N"},
+{"y": 1922, "w": "teocentrismo", "q": "i varj ricercatori si sbizzarrirono in una folla di proposte, dall'antropocentrismo, al geocentrismo, al teocentrismo.", "e": "the various researchers indulged themselves in a crowd of proposals, from anthropocentrism, to geocentrism, to theocentrism.", "s": "Annibale Pastore", "a": "C", "b": "N"},
+{"y": 1924, "w": "crepuscolarismo", "q": "dove l'autore si compiace dei suoni sommessi e della indeterminatezza solo formalmente lirica di un crepuscolarismo ormai superato", "e": "where the author delights in hushed sounds and in the merely formal lyrical vagueness of a by now outworn crepuscularism", "s": "«Rassegna nazionale», Roma", "a": "C", "b": "C", "a2": "C", "b2": "C"},
+{"y": 1929, "w": "assiologia", "q": "e il Puglisi lo illustra specie nei capitoli: «La Preghiera Etica», «Assiologia della Preghiera»", "e": "and Puglisi illustrates it especially in the chapters: \"The Ethical Prayer\", \"Axiology of Prayer\"", "s": "«Luce e Ombra», Roma", "a": "N", "b": "N"}
+];
+var COL={C:[255,92,58],P:[255,214,92],N:[150,190,214]};
+var NOME={C:['contro','against'],P:['a favore','in favour'],N:['né contro né a favore','neither'] };
+var cv=document.getElementById('c'),cx=cv.getContext('2d'),W,H,dpr,cloth,S=[],sz;
+D.forEach(function(d){d.a1=d.a;d.b1=d.b;d.a2=d.a2||d.a;d.b2=d.b2||d.b;});
+function el(i){return document.getElementById(i);}
+function rgba(k,a){var c=COL[k];return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')';}
+var seed=7;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+function rs(){
+  dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;seed=7;
+  // la stoffa
+  cloth=document.createElement('canvas');cloth.width=cv.width;cloth.height=cv.height;
+  var g=cloth.getContext('2d');g.scale(dpr,dpr);g.fillStyle='#1b1917';g.fillRect(0,0,W,H);
+  var x,y,p=4;
+  for(x=0;x<W;x+=p){g.fillStyle='rgba(214,196,168,'+(0.03+rnd()*0.05)+')';g.fillRect(x,0,p*.55,H);}
+  for(y=0;y<H;y+=p){g.fillStyle='rgba(120,132,150,'+(0.03+rnd()*0.06)+')';g.fillRect(0,y,W,p*.55);}
+  var v=g.createLinearGradient(0,H*.6,0,H);v.addColorStop(0,'rgba(14,12,11,0)');v.addColorStop(.25,'rgba(14,12,11,.93)');v.addColorStop(1,'rgba(14,12,11,1)');
+  g.fillStyle=v;g.fillRect(0,H*.6,W,H*.4);
+  // le asole, in ordine di anno, a righe
+  var port=H>W,cols=port?8:12,rows=Math.ceil(D.length/cols),top=port?H*.14:H*.17,bot=port?H*.68:H*.655;
+  var dx=W/(cols+.4),dy=(bot-top)/rows;sz=Math.min(dy*.33,dx*.62);
+  D.forEach(function(d,i){var s=S[i]||(S[i]={o:0,t:0,seen:0});s.x=dx*(i%cols+.7);s.y=top+dy*(Math.floor(i/cols)+.45);});
+}
+function slit(s,d,now){
+  var o=s.o,h=sz,w=1+o*sz*.62,n=11,i,t,a,b;
+  // luce che esce
+  if(o>.02){
+    var r=sz*(1.1+o*1.3),g=cx.createRadialGradient(s.x,s.y,0,s.x,s.y,r),k=d.a===d.b?d.a:'N';
+    g.addColorStop(0,rgba(k,.34*o));g.addColorStop(1,rgba(k,0));cx.fillStyle=g;cx.fillRect(s.x-r,s.y-r,2*r,2*r);
+  }
+  function half(sign,k){
+    cx.beginPath();cx.moveTo(s.x,s.y-h);cx.quadraticCurveTo(s.x+sign*w*2,s.y,s.x,s.y+h);cx.closePath();
+    cx.fillStyle=o>.02?rgba(k,Math.min(1,.25+o)):'#050404';cx.fill();
+  }
+  if(d.a===d.b){cx.beginPath();cx.moveTo(s.x,s.y-h);cx.quadraticCurveTo(s.x-w*2,s.y,s.x,s.y+h);cx.quadraticCurveTo(s.x+w*2,s.y,s.x,s.y-h);
+    cx.fillStyle=o>.02?rgba(d.a,Math.min(1,.25+o)):'#050404';cx.fill();}
+  else{half(-1,d.a);half(1,d.b);}
+  // il punto asola: il filo che tiene aperto il taglio
+  cx.lineWidth=Math.max(1,sz*.045);cx.strokeStyle='rgba(236,222,196,'+(.42+.4*o)+')';
+  cx.beginPath();
+  for(i=0;i<=n;i++){t=i/n;b=s.y-h+2*h*t;a=4*w*t*(1-t);
+    cx.moveTo(s.x-a,b);cx.lineTo(s.x-a-sz*.2,b);cx.moveTo(s.x+a,b);cx.lineTo(s.x+a+sz*.2,b);}
+  cx.moveTo(s.x,s.y-h);cx.quadraticCurveTo(s.x-w*2,s.y,s.x,s.y+h);cx.quadraticCurveTo(s.x+w*2,s.y,s.x,s.y-h);
+  cx.stroke();
+  cx.fillStyle='rgba(200,186,160,'+(.55+.45*o)+')';cx.font=Math.max(10,sz*.3)+'px Georgia,serif';cx.textAlign='center';
+  cx.fillText(d.y,s.x,s.y+h+Math.max(12,sz*.42));
+}
+var hand={x:-1e4,y:-1e4,t:-1e9},t0=performance.now(),cur=-1,since=0,ai=0;
+function pt(e){hand.x=e.clientX;hand.y=e.clientY;hand.t=performance.now();}
+addEventListener('pointermove',pt);addEventListener('pointerdown',pt);
+// l'ordine di chi legge da sola, quando non c'e' una mano
+var prime=['lockismo','sensista','socratismo','snobismo','vitalistico','egualitarismo','meridionalismo','concretismo','teodicea','scotismo','epistemologia'];
+var ord=prime.map(function(p){return D.findIndex(function(d){return d.w===p;});}).filter(function(i){return i>=0;});
+D.forEach(function(d,i){if(ord.indexOf(i)<0)ord.push(i);});
+function show(i,now){
+  if(i===cur)return;cur=i;annuncio=0;since=now;var d=D[i],c=COL[d.a];
+  el('w').innerHTML='';var a=document.createElement('em');a.style.fontStyle='normal';a.style.color='rgb('+c.join(',')+')';a.textContent=d.w;
+  var sp=document.createElement('span');
+  sp.textContent=d.a===d.b?'  '+NOME[d.a][0]+' · '+NOME[d.a][1]:'  le due api non concordano · the two bees disagree: '+NOME[d.a][0]+' / '+NOME[d.b][0];
+  if(d.a!==d.a1||d.b!==d.b1)sp.textContent+=(d.a1===d.b1&&d.a===d.b)?' (la riga da sola sembrava: '+NOME[d.a1][0]+' · the line alone seemed: '+NOME[d.a1][1]+')':' (letto il passo intero · reading the whole passage)';
+  el('w').appendChild(a);el('w').appendChild(sp);
+  el('q').textContent='«'+d.q+'»';el('e').textContent='“'+d.e+'”';el('s').textContent=d.s+', '+d.y+(d.n?'. '+d.n:'');
+}
+function conto(n){
+  var k={C:0,P:0,N:0},x=0;D.slice(0,n).forEach(function(d){if(d.a===d.b)k[d.a]++;else x++;});
+  function r(t,c,en,v){return '<div><b style="color:'+c+'">'+v+'</b> '+t+' <i>· '+en+'</i></div>';}
+  function q(k){return 'rgb('+COL[k].join(',')+')';}
+  el('conto').innerHTML=r('contro',q('C'),'against',k.C)+r('a favore',q('P'),'in favour',k.P)+r('né l\'uno né l\'altro',q('N'),'neither',k.N)+(x||n===D.length?r('le due api non concordano','#efe6d6','the two bees disagree',x):'');
+}
+var intro=9000,volta=17500,terza=0,girate=0,annuncio=0,shown=-1,last=t0;
+el('q').textContent='La riga stampata più antica che le api hanno trovato per 48 parole, dal 1724 al 1929. Chi la scrisse amava la cosa che nominava, o la combatteva?';
+el('e').textContent='The oldest printed line the bees have found for each of 48 Italian words, 1724 to 1929. Did the writer love the thing being named, or fight it?';
+function frame(now){
+  var dt=Math.min(.05,(now-last)/1000);last=now;var T=now-t0,man=now-hand.t<6000,i,best=-1,bd=1e9,d;
+  var n=Math.min(D.length,Math.floor(T/intro*(D.length+4)));
+  if(n!==shown){shown=n;conto(n);}
+  // il secondo giro: letto il passo intero, alcune asole cambiano colore
+  if(T>volta&&!annuncio&&girate===0){annuncio=1;cur=-1;since=now;
+    el('w').innerHTML='';el('s').textContent='Per 13 parole il passo non si è trovato: resta il giudizio sulla riga · For 13 words the passage was not found: the line stands';
+    el('q').textContent='Poi le due api hanno letto anche ciò che sta intorno alla riga.';
+    el('e').textContent='Then the two bees also read what surrounds the line.';}
+  if(T>volta+2000&&girate<D.length){var fin=Math.min(D.length,Math.floor((T-volta-2000)/90));
+    for(;girate<fin;girate++){d=D[girate];if(d.a!==d.a2||d.b!==d.b2){d.a=d.a2;d.b=d.b2;S[girate].o=1;S[girate].flash=now;}}conto(D.length);}
+  // il confronto: la scoperta cade, e la pagina lo dice
+  if(!man&&T>volta+15500&&(terza===0||ai-terza>=7)&&(terza===0||now-since>6800)){
+    terza=++ai;annuncio=2;cur=-1;since=now+3500;el('w').innerHTML='';
+    el('q').textContent='Letto il passo intero, 15 su 35 sono contro. Ma un altro -ismo, preso a caso negli stessi libri, è trattato allo stesso modo: 12 su 28.';
+    el('e').textContent='With the whole passage read, 15 out of 35 are against. But another -ism, picked at random from the same books, fares the same: 12 out of 28.';
+    el('s').textContent='Forse non è chi dà il nome: è come questi libri parlano degli -ismi · Perhaps it is not who names: it is how these books speak of -isms';}
+  if(annuncio===1&&T<volta+9000){}
+  else if(man){for(i=0;i<S.length;i++){d=Math.hypot(S[i].x-hand.x,S[i].y-hand.y);if(d<bd){bd=d;best=i;}}
+    if(bd<sz*3.2)show(best,now);}
+  else if(T>intro+1500&&((cur<0&&annuncio!==2)||now-since>6800)){show(ord[ai%ord.length],now);ai++;}
+  cx.setTransform(1,0,0,1,0,0);cx.drawImage(cloth,0,0);cx.setTransform(dpr,0,0,dpr,0,0);
+  for(i=0;i<S.length;i++){
+    var s=S[i],g=i<n?.2+.03*Math.sin(now/900+i*1.7):0;
+    if(i<n&&T<intro+800&&n-i<4)g=.75;
+    if(man){d=Math.hypot(s.x-hand.x,s.y-hand.y);g=Math.max(g,.7*Math.exp(-d*d/(sz*sz*9)));}
+    if(i===cur||(s.flash&&now-s.flash<3500))g=1;
+    s.o+=(g-s.o)*Math.min(1,dt*5);slit(s,D[i],now);
+  }
+  requestAnimationFrame(frame);
+}
+rs();addEventListener('resize',rs);requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

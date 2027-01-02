@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>I fuchi · The drones</title>
+<style>
+html,body{margin:0;height:100%;background:#17120a;overflow:hidden;font-family:Georgia,serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#t{position:fixed;left:0;right:0;bottom:4%;text-align:center;color:#e8c872;font-size:clamp(13px,2.2vw,20px);letter-spacing:.03em;pointer-events:none;padding:0 5%}
+#t small{display:block;color:#a8935a;font-size:.8em;margin-top:.3em}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="t"></div>
+<script>
+(function(){
+var cv=document.getElementById('c'),x=cv.getContext('2d'),T=document.getElementById('t');
+var W,H,R,cx,cy,D=Math.min(window.devicePixelRatio||1,2);
+function fit(){W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;x.setTransform(D,0,0,D,0,0);cx=W/2;cy=H*0.46;R=Math.min(W,H)*0.34}
+fit();addEventListener('resize',fit);
+function rnd(a,b){return a+Math.random()*(b-a)}
+var drones=[],workers=[],N=14,M=34;
+function mk(i){var a=rnd(0,6.283),r=rnd(0,R*0.8);return{x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,vx:0,vy:0,out:false,safe:0,fed:1}}
+function reset(){drones=[];workers=[];for(var i=0;i<N;i++)drones.push(mk(i));for(i=0;i<M;i++){var a=rnd(0,6.283),r=rnd(0,R*0.9);workers.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,vx:0,vy:0})}}
+reset();
+var mx=null,my=null,hand=false,t0=performance.now(),last=t0,idleSince=t0,ghost=null;
+function pos(e){mx=e.clientX;my=e.clientY;hand=true;idleSince=performance.now()}
+cv.addEventListener('pointermove',pos);cv.addEventListener('pointerdown',pos);
+cv.addEventListener('pointerleave',function(){hand=false});
+var CYC=48; // secondi per anno
+function season(t){var p=(t%CYC)/CYC;
+ if(p<0.35)return[p,0,'Primavera ed estate: i fuchi mangiano e non lavorano.','Spring and summer: the drones eat and do no work.'];
+ if(p<0.55)return[p,1,'Il nettare finisce. Le operaie smettono di nutrirli.','The nectar runs out. The workers stop feeding them.'];
+ if(p<0.88)return[p,2,'Autunno: le operaie li spingono fuori dall’arnia.','Autumn: the workers push them out of the hive.'];
+ return[p,3,'Inverno. Dentro restano le operaie e la regina.','Winter. Only the workers and the queen stay inside.']}
+var lastS=-1;
+function step(now){
+ var dt=Math.min(0.05,(now-last)/1000);last=now;var t=(now-t0)/1000;
+ var s=season(t),ph=s[1];
+ if(s[1]!==lastS){lastS=s[1];T.innerHTML=s[2]+'<small>'+s[3]+'</small>'}
+ if(ph===0&&drones.length<N&&Math.random()<dt*3){var d=mk();var a=rnd(0,6.283);d.x=cx+Math.cos(a)*R*0.2;d.y=cy+Math.sin(a)*R*0.2;drones.push(d)}
+ if(ph===0){for(var i=0;i<drones.length;i++){drones[i].out=false}}
+ // mano fantasma se nessuno tocca
+ var hx=mx,hy=my,h=hand;
+ if(!h&&now-idleSince>3000){var k=drones.filter(function(d){return !d.out&&d.safe<=0});
+  if(!ghost||ghost.life<=0){var c=drones[Math.floor(Math.random()*drones.length)];ghost={d:c,life:3}}
+  ghost.life-=dt;if(ghost.d){hx=ghost.d.x;hy=ghost.d.y;h=true}}
+ for(i=0;i<drones.length;i++){var d=drones[i];
+  if(h){var dx=d.x-hx,dy=d.y-hy;if(dx*dx+dy*dy<900)d.safe=6}
+  if(d.safe>0)d.safe-=dt;
+  d.x+=d.vx*dt;d.y+=d.vy*dt;d.vx*=0.94;d.vy*=0.94;
+  var dxc=d.x-cx,dyc=d.y-cy,dist=Math.sqrt(dxc*dxc+dyc*dyc)+0.001;
+  if(ph<2||d.safe>0){ // restano dentro, vagano piano
+   d.vx+=rnd(-12,12);d.vy+=rnd(-12,12);
+   if(dist>R*0.85){d.vx-=dxc/dist*30;d.vy-=dyc/dist*30}
+  }
+  if(ph>=2&&d.safe<=0){d.out=true;d.vx+=dxc/dist*14;d.vy+=dyc/dist*14}
+  if(d.out&&dist>R*1.9){d.vx*=0.5;d.vy*=0.5}
+ }
+ // operaie
+ for(i=0;i<workers.length;i++){var w=workers[i];
+  w.x+=w.vx*dt;w.y+=w.vy*dt;w.vx*=0.9;w.vy*=0.9;
+  var best=null,bd=1e9;
+  if(ph>=2){for(var j=0;j<drones.length;j++){var q=drones[j];if(q.safe>0)continue;var ddx=q.x-w.x,ddy=q.y-w.y,dd=ddx*ddx+ddy*ddy;
+    var dc=Math.hypot(q.x-cx,q.y-cy);if(dc<R*1.5&&dd<bd){bd=dd;best=q}}}
+  if(best){var ex=best.x-w.x,ey=best.y-w.y,el=Math.sqrt(ex*ex+ey*ey)+0.001;w.vx+=ex/el*70;w.vy+=ey/el*70;
+   if(el<14){var ox=best.x-cx,oy=best.y-cy,ol=Math.sqrt(ox*ox+oy*oy)+0.001;best.vx+=ox/ol*60;best.vy+=oy/ol*60}}
+  else{w.vx+=rnd(-30,30);w.vy+=rnd(-30,30);var wx=w.x-cx,wy=w.y-cy,wd=Math.sqrt(wx*wx+wy*wy)+0.001;if(wd>R*0.95){w.vx-=wx/wd*60;w.vy-=wy/wd*60}}
+ }
+ // inverno: i fuori scompaiono, poi ricomincia
+ if(ph===3){drones=drones.filter(function(d){return !d.out||Math.hypot(d.x-cx,d.y-cy)<R*1.9});
+  for(i=0;i<drones.length;i++){if(drones[i].out)drones[i].fed-=dt*0.4}
+  drones=drones.filter(function(d){return d.fed>0})}
+ if(ph===0&&drones.length===0){reset()}
+ draw(t,s);requestAnimationFrame(step)}
+function draw(t,s){
+ x.fillStyle='#17120a';x.fillRect(0,0,W,H);
+ // arnia
+ x.beginPath();x.arc(cx,cy,R,0,6.283);x.fillStyle='#3a2a0f';x.fill();
+ x.lineWidth=3;x.strokeStyle='#c8932a';x.stroke();
+ // varco
+ x.fillStyle='#17120a';x.fillRect(cx-8,cy+R-2,16,6);
+ // favo
+ x.strokeStyle='rgba(230,170,50,0.13)';x.lineWidth=1;
+ for(var a=-R;a<R;a+=26){for(var b=-R;b<R;b+=30){var px=cx+a+((b/30|0)%2?13:0),py=cy+b;if(Math.hypot(px-cx,py-cy)<R-10){hex(px,py,11)}}}
+ // operaie
+ for(var i=0;i<workers.length;i++){var w=workers[i];x.beginPath();x.ellipse(w.x,w.y,5,3,Math.atan2(w.vy,w.vx),0,6.283);x.fillStyle='#e0a525';x.fill()}
+ // fuchi
+ for(i=0;i<drones.length;i++){var d=drones[i];x.save();x.translate(d.x,d.y);x.rotate(Math.atan2(d.vy,d.vx||0.01));
+  x.beginPath();x.ellipse(0,0,10,6.5,0,0,6.283);x.fillStyle=d.safe>0?'#f6d98a':(d.out?'#8a6a2a':'#c98a1d');x.globalAlpha=Math.max(0.15,d.out?Math.min(1,d.fed):1);x.fill();
+  x.fillStyle='#2a1c08';x.globalAlpha*=0.8;x.fillRect(-2,-6,2,12);x.fillRect(3,-5,2,10);
+  x.restore();x.globalAlpha=1;
+  if(d.safe>0){x.beginPath();x.arc(d.x,d.y,16,0,6.283);x.strokeStyle='rgba(246,217,138,'+Math.min(1,d.safe/2)*0.6+')';x.lineWidth=1.5;x.stroke()}}
+ // anello d'anno
+ var p=(t%CYC)/CYC;x.beginPath();x.arc(cx,cy,R+18,-1.5708,-1.5708+p*6.283);x.strokeStyle='rgba(232,200,114,0.55)';x.lineWidth=2;x.stroke();
+}
+function hex(px,py,r){x.beginPath();for(var k=0;k<6;k++){var an=k*1.0472+0.5236;x.lineTo(px+Math.cos(an)*r,py+Math.sin(an)*r)}x.closePath();x.stroke()}
+requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

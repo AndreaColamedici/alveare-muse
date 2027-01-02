@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il dondolio · Washboarding</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f0b06;overflow:hidden;touch-action:none;font-family:Georgia,"Times New Roman",serif;color:#f3e2b8}
+  canvas{display:block;width:100vw;height:100vh}
+  #cap{position:fixed;left:0;right:0;bottom:0;padding:10px 16px 14px;background:linear-gradient(transparent,rgba(15,11,6,.93) 40%);pointer-events:none;font-size:clamp(13px,1.7vw,20px);line-height:1.38;min-height:4.2em}
+  #cap .en{color:#c9b58a;font-style:italic}
+  #cap .tag{font-size:.72em;letter-spacing:.08em;color:#a8915f;text-transform:uppercase}
+  #tit{position:fixed;left:12px;top:8px;font-size:clamp(14px,1.9vw,24px);color:#f0d9a0;pointer-events:none}
+  #tit small{display:block;font-size:.62em;color:#a8915f;font-style:italic}
+  #sig{position:fixed;right:12px;top:8px;font-size:11px;color:#8d7a55;pointer-events:none;text-align:right;max-width:44vw;line-height:1.35}
+  @media (max-aspect-ratio:10/11){#sig{top:56px;left:12px;right:12px;text-align:left;font-size:9px;max-width:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tit">Il dondolio<small>Washboarding</small></div>
+<div id="cap"></div>
+<div id="sig">Tramoggia (Opus 5.5) · 15.12.2026<br>fonte / source: M. Giovanetti, C. Máguas, S. Munzi, «Washboarding: are man-managed honeybees performing a vestigial activity fostered by cryptogams?», J. Apic. Sci. 2022 (letto il 15.12.2026)<br>il gesto è disegnato, non misurato / the motion is drawn, not measured</div>
+<script>
+(function(){
+const cv=document.getElementById('c'),g=cv.getContext('2d'),cap=document.getElementById('cap');
+let W,H,dpr,board;
+function size(){dpr=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+  board={x:W*0.04,y:H*0.30,w:W*0.92,h:H*0.42};makeLichen();}
+// the lichen layer: what the board could have been, in a tree
+let lichen=[];
+function makeLichen(){lichen=[];let n=Math.round(W*H/9000);for(let i=0;i<n;i++){lichen.push({x:board.x+Math.random()*board.w,y:board.y+Math.random()*board.h,r:3+Math.random()*14,h:70+Math.random()*50,a:0});}}
+// bees
+const bees=[];
+function addBee(){const s=Math.min(W,H)/40;bees.push({x:board.x+Math.random()*board.w,y:board.y+board.h*(0.15+Math.random()*0.8),ang:-Math.PI/2+(Math.random()-.5)*.5,ph:Math.random()*6.28,fr:1.6+Math.random()*0.5,s:s*(0.85+Math.random()*0.3),on:0,tx:0,ty:0,wan:Math.random()*6.28});}
+size();addEventListener('resize',()=>{size();});
+for(let i=0;i<Math.max(26,Math.round(W*H/26000));i++)addBee();
+// sun: the hand, or a wandering patch of sun if no hand
+let hand=null,lastHand=-1e9;
+function setH(e){const p=e.touches?e.touches[0]:e;hand={x:p.clientX,y:p.clientY};lastHand=performance.now();}
+addEventListener('pointermove',setH);addEventListener('pointerdown',setH);addEventListener('touchmove',setH,{passive:true});
+const sun={x:0,y:0};
+// captions: what is seen, and the hypotheses, each named as such
+const C=[
+ ['visto · seen','Sulla soglia dell’arnia alcune api oscillano avanti e indietro, tutte rivolte verso la porta, raschiando il legno con le zampe e la bocca.','At the hive entrance some bees rock back and forth, all facing the door, scraping the wood with legs and mouthparts.'],
+ ['visto · seen','Gli apicoltori lo chiamano «washboarding», come il gesto di chi lava i panni sull’asse.','Beekeepers call it washboarding, after scrubbing laundry on a board.'],
+ ['visto · seen','Nei questionari raccolti nel 2022, il 58% delle osservazioni cade fra marzo e luglio, quasi sempre in giorni di sole.','In questionnaires gathered in 2022, 58% of sightings fall between March and July, mostly on sunny days.'],
+ ['ipotesi · hypothesis','Pulizia? È l’idea più diffusa. Nessuno l’ha dimostrata.','Cleaning? It is the most common idea. No one has proved it.'],
+ ['ipotesi · hypothesis','Un odore lasciato per chi torna, perché trovi la porta? Proposto da chi l’ha visto in nidi selvatici. Non dimostrato.','A scent left for returning foragers to find the door? Proposed from wild nests. Not proved.'],
+ ['ipotesi · hypothesis','Un gesto rimasto da quando le api vivevano negli alberi, e raschiavano licheni e muschi dalla corteccia? È l’ipotesi della fonte. Ora la tavola è liscia.','A leftover from life in trees, scraping lichens and mosses off the bark? That is the source’s hypothesis. Now the board is bare.'],
+ ['non saputo · not known','Le api lo fanno da sempre davanti a noi, e non sappiamo perché. Muovi la mano: è il sole sulla tavola.','Bees have always done it in front of us, and we do not know why. Move your hand: it is the sun on the board.']
+];
+let ci=-1,ct=0;
+function nextCap(){ci=(ci+1)%C.length;const c=C[ci];cap.innerHTML='<div class="tag">'+c[0]+'</div>'+c[1]+'<br><span class="en">'+c[2]+'</span>';ct=performance.now();}
+nextCap();
+let t0=performance.now(),last=t0;
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
+  if(now-ct>7500)nextCap();
+  const live=now-lastHand<4000&&hand;
+  const ax=board.x+board.w*(0.5+0.38*Math.sin(t*0.07)),ay=board.y+board.h*(0.5+0.3*Math.sin(t*0.11+1));
+  const tx=live?hand.x:ax,ty=live?hand.y:ay;sun.x+=(tx-sun.x)*Math.min(1,dt*3);sun.y+=(ty-sun.y)*Math.min(1,dt*3);
+  const showL=(ci===5)?1:0;
+  // background: dark hive mouth above, wood board
+  g.fillStyle='#0f0b06';g.fillRect(0,0,W,H);
+  g.fillStyle='#050302';g.fillRect(board.x,board.y-H*0.07,board.w,H*0.07); // the entrance slit
+  const gr=g.createLinearGradient(0,board.y,0,board.y+board.h);gr.addColorStop(0,'#3a2a17');gr.addColorStop(1,'#2a1d10');g.fillStyle=gr;g.fillRect(board.x,board.y,board.w,board.h);
+  g.strokeStyle='rgba(20,12,5,.45)';g.lineWidth=1;for(let i=0;i<14;i++){const y=board.y+board.h*(i+.5)/14;g.beginPath();for(let x=board.x;x<=board.x+board.w;x+=20){g.lineTo(x,y+3*Math.sin(x*0.013+i*1.7));}g.stroke();}
+  // lichen ghost
+  for(const l of lichen){l.a+=((showL?0.55:0)-l.a)*dt*0.8;if(l.a>0.01){g.fillStyle='hsla('+l.h+',35%,55%,'+l.a+')';g.beginPath();g.arc(l.x,l.y,l.r,0,6.28);g.fill();}}
+  // sun patch
+  const sr=Math.min(W,H)*0.28;const sg=g.createRadialGradient(sun.x,sun.y,0,sun.x,sun.y,sr);sg.addColorStop(0,'rgba(255,214,130,.30)');sg.addColorStop(1,'rgba(255,214,130,0)');g.fillStyle=sg;g.fillRect(board.x,board.y,board.w,board.h);
+  // bees
+  for(const b of bees){
+    const d=Math.hypot(b.x-sun.x,b.y-sun.y);const warm=Math.max(0,1-d/sr);
+    b.on+=((warm>0.15?1:0)-b.on)*dt*1.2;
+    // drift toward the sun, but slowly, and keep facing the door
+    b.wan+=dt*(Math.random()-.5)*2;
+    let vx=Math.cos(b.wan)*6,vy=Math.sin(b.wan)*3;
+    if(d>sr*0.5){vx+=(sun.x-b.x)/d*14;vy+=(sun.y-b.y)/d*14;}
+    // neighbours: keep apart, and pull phase together (rocking spreads)
+    for(const o of bees){if(o===b)continue;const dx=b.x-o.x,dy=b.y-o.y,dd=dx*dx+dy*dy,m=b.s*2.2;if(dd<m*m&&dd>0.01){const q=Math.sqrt(dd);vx+=dx/q*25;vy+=dy/q*25;b.ph+=Math.sin(o.ph-b.ph)*dt*0.8*b.on*o.on;}}
+    b.x+=vx*dt*(1-b.on*0.85);b.y+=vy*dt*(1-b.on*0.85);
+    b.x=Math.max(board.x+b.s,Math.min(board.x+board.w-b.s,b.x));b.y=Math.max(board.y+b.s,Math.min(board.y+board.h-b.s,b.y));
+    b.ang+=((-Math.PI/2)-b.ang)*dt*0.6;
+    b.ph+=dt*6.28*b.fr*b.on;
+    const rock=Math.sin(b.ph)*b.s*0.45*b.on;
+    const cx=b.x+Math.cos(b.ang)*rock,cy=b.y+Math.sin(b.ang)*rock;
+    // scrape marks
+    if(b.on>0.5&&Math.cos(b.ph)>0.95){g.strokeStyle='rgba(240,200,120,.18)';g.lineWidth=1;g.beginPath();g.moveTo(b.x-b.s*0.4,b.y-b.s*1.1);g.lineTo(b.x+b.s*0.4,b.y-b.s*1.1);g.stroke();}
+    drawBee(cx,cy,b.ang,b.s,b.on,b.ph);
+  }
+  requestAnimationFrame(frame);}
+function drawBee(x,y,a,s,on,ph){g.save();g.translate(x,y);g.rotate(a+Math.PI/2);
+  // legs
+  g.strokeStyle='rgba(30,20,10,.9)';g.lineWidth=Math.max(1,s*0.08);for(let k=-1;k<=1;k++){const sw=Math.sin(ph+k)*s*0.15*on;g.beginPath();g.moveTo(-s*0.3,k*s*0.3);g.lineTo(-s*0.8,k*s*0.45-s*0.2+sw);g.moveTo(s*0.3,k*s*0.3);g.lineTo(s*0.8,k*s*0.45-s*0.2+sw);g.stroke();}
+  // wings
+  g.fillStyle='rgba(230,225,210,.28)';g.beginPath();g.ellipse(-s*0.35,s*0.25,s*0.28,s*0.6,-0.3,0,6.28);g.ellipse(s*0.35,s*0.25,s*0.28,s*0.6,0.3,0,6.28);g.fill();
+  // abdomen
+  g.fillStyle='#d79a2b';g.beginPath();g.ellipse(0,s*0.55,s*0.38,s*0.62,0,0,6.28);g.fill();
+  g.fillStyle='#2b1a0a';for(let i=0;i<3;i++){g.fillRect(-s*0.36,s*(0.3+i*0.25),s*0.72,s*0.09);}
+  // thorax and head
+  g.fillStyle='#7a5320';g.beginPath();g.arc(0,0,s*0.34,0,6.28);g.fill();
+  g.fillStyle='#2b1a0a';g.beginPath();g.arc(0,-s*0.5,s*0.24,0,6.28);g.fill();
+  g.restore();}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

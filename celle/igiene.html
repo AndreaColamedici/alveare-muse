@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'igiene · Hygienic behaviour</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e0a06; overflow: hidden; touch-action: none; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #testo { position: fixed; left: 0; right: 0; bottom: 0; padding: 14px 22px 18px;
+    font-family: Georgia, "Times New Roman", serif; color: #f3e2c0; pointer-events: none;
+    background: linear-gradient(to top, rgba(14,10,6,.96), rgba(14,10,6,0)); }
+  h1 { margin: 0 0 4px; font-size: clamp(18px, 2.6vw, 30px); font-weight: normal; }
+  h1 span { color: #c9a56a; font-style: italic; }
+  p { margin: 2px 0; font-size: clamp(12px, 1.35vw, 16px); line-height: 1.35; max-width: 70em; }
+  p.en { color: #c9a56a; font-style: italic; }
+  #conta { position: fixed; top: 46px; left: 18px; font-family: Georgia, serif; font-size: clamp(11px, 1.2vw, 14px);
+    color: #f3e2c0; pointer-events: none; line-height: 1.6; background: rgba(14,10,6,.85); padding: 6px 8px; border-radius: 4px; }
+  #nota { position: fixed; top: 46px; right: 18px; max-width: 25em; text-align: right; font-family: Georgia, serif;
+    font-size: clamp(10px, 1vw, 12px); color: #a8875a; pointer-events: none; line-height: 1.4; background: rgba(14,10,6,.85); padding: 6px 8px; border-radius: 4px; }
+  @media (max-width: 640px) { #nota { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="conta"></div>
+<div id="nota">Fonte letta il 19 dicembre 2026: le voci di Wikipedia «Varroa sensitive hygiene» e «American foulbrood». Che scoperchiare e portare via siano due mestieri distinti viene dagli studi di Rothenbuhler (anni Sessanta), che conosco ma non ho riletto oggi. Soglie, numeri e tempi sono disegno mio.<br><i>Source read today: two Wikipedia entries. The split between uncapping and removing is from Rothenbuhler's studies, known but not re-read today. Thresholds, numbers and timings are my design.</i></div>
+<div id="testo">
+  <h1>L'igiene <span>· Hygienic behaviour</span></h1>
+  <p>Sotto gli opercoli c'è la covata. Quando una larva muore o porta un acaro, le operaie che passano la fiutano attraverso la cera: alcune la scoperchiano, altre la portano fuori. Non tutte sentono, e chi apre non è sempre chi porta via. Nessuna sa tutto il lavoro.</p>
+  <p class="en">Under the wax caps lies the brood. When a larva dies or carries a mite, passing workers smell it through the wax: some uncap it, others carry it out. Not all of them notice, and the one who opens is not always the one who removes. None of them knows the whole job.</p>
+  <p>Tocca una cella per ammalarla. <i>Touch a cell to make it sick.</i></p>
+</div>
+<script>
+(function(){
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+let W, H, R, celle = [], api = [];
+const conta = document.getElementById('conta');
+let nMalate = 0, nAperte = 0, nVuotate = 0, tempo = 0, ultimoTocco = -99;
+
+function costruisci(){
+  W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio;
+  R = Math.max(14, Math.min(W, H) / 22);
+  celle = []; nMalate = nAperte = nVuotate = 0;
+  const dx = R * Math.sqrt(3), dy = R * 1.5;
+  const fondo = H * (innerWidth < 640 ? 0.66 : 0.78);
+  for (let r = 0, y = R; y < fondo; r++, y += dy)
+    for (let x = (r % 2 ? dx / 2 : 0) + dx / 2; x < W - dx / 4; x += dx)
+      celle.push({x, y, stato: 'sana', odore: 0, t: 0, lavoro: 0});
+  api = [];
+  const n = Math.round(celle.length * 0.45);
+  for (let i = 0; i < n; i++) {
+    const c = celle[(Math.random() * celle.length) | 0];
+    const tipo = Math.random();
+    // ogni ape ha una soglia: molte non sentono quasi niente
+    api.push({x: c.x, y: c.y, a: Math.random() * 6.28, v: 0.6 + Math.random() * 0.6,
+      soglia: 0.15 + Math.random() * 1.6,
+      apre: tipo < 0.35, porta: tipo > 0.55,   // alcune aprono, altre portano, poche entrambe, molte nessuna
+      meta: null, carico: 0});
+  }
+  // le prime celle malate subito, perché chi entra veda qualcosa
+  for (const f of [0.3, 0.5, 0.72]) ammala(celle[(celle.length * f) | 0]);
+}
+addEventListener('resize', costruisci);
+costruisci();
+
+function vicina(x, y){
+  let best = null, bd = 1e9;
+  for (const c of celle){ const d = (c.x - x) ** 2 + (c.y - y) ** 2; if (d < bd){ bd = d; best = c; } }
+  return bd < R * R * 1.2 ? best : null;
+}
+function fiuta(b){ // sente l'odore di una cella vicina, se supera la sua soglia
+  for (const c of celle){
+    if (!((c.stato === 'malata' && b.apre) || (c.stato === 'aperta' && b.porta))) continue;
+    const d = Math.hypot(c.x - b.x, c.y - b.y);
+    if (d < R * 2.6 && c.odore * (1 - d / (R * 2.6)) > b.soglia * 0.35) return c;
+  }
+  return null;
+}
+function ammala(c){ if (c && c.stato === 'sana'){ c.stato = 'malata'; c.t = 0; c.lavoro = 0; nMalate++; } }
+cv.addEventListener('pointerdown', e => {
+  ultimoTocco = tempo;
+  ammala(vicina(e.clientX * devicePixelRatio, e.clientY * devicePixelRatio));
+});
+
+let ultimo = performance.now(), auto = 0;
+function passo(dt){
+  // una mano che non c'è ammala una cella ogni 5 s se nessuno tocca
+  auto += dt; tempo += dt;
+  if (auto > 4 && tempo - ultimoTocco > 8){
+    auto = 0; const s = celle.filter(c => c.stato === 'sana'); ammala(s[(Math.random() * s.length) | 0]);
+  }
+  for (const c of celle){
+    c.t += dt;
+    if (c.stato === 'malata' || c.stato === 'aperta') c.odore = Math.min(1, c.odore + dt * 0.25);
+    else c.odore = Math.max(0, c.odore - dt * 0.5);
+    if (c.stato === 'vuota' && c.t > 14){ c.stato = 'sana'; c.t = 0; } // la regina depone di nuovo, la cella si richiude
+  }
+  for (const b of api){
+    const c = vicina(b.x, b.y);
+    if (b.carico > 0){ // porta fuori, verso l'alto
+      b.a = -Math.PI / 2 + Math.sin(b.carico * 3) * 0.3; b.carico += dt;
+      b.x += Math.cos(b.a) * b.v * R * dt * 3; b.y += Math.sin(b.a) * b.v * R * dt * 3;
+      if (b.y < -R){ b.carico = 0; b.y = H * 0.78; b.x = Math.random() * W; }
+      continue;
+    }
+    if (b.meta){
+      const d = Math.hypot(b.meta.x - b.x, b.meta.y - b.y);
+      if (d > R * 0.3){ b.a = Math.atan2(b.meta.y - b.y, b.meta.x - b.x); }
+      else {
+        const m = b.meta;
+        if (m.stato === 'malata' && b.apre){ m.lavoro += dt * 0.5; if (m.lavoro > 1){ m.stato = 'aperta'; m.lavoro = 0; nAperte++; b.meta = null; } }
+        else if (m.stato === 'aperta' && b.porta){ m.lavoro += dt * 0.6; if (m.lavoro > 1){ m.stato = 'vuota'; m.t = 0; nVuotate++; b.meta = null; b.carico = 0.01; } }
+        else b.meta = null;
+        continue;
+      }
+    } else if ((b.meta = fiuta(b))){
+    } else {
+      b.a += (Math.random() - 0.5) * 2.4 * dt * 3;
+    }
+    b.x += Math.cos(b.a) * b.v * R * dt; b.y += Math.sin(b.a) * b.v * R * dt;
+    if (b.x < 0 || b.x > W) b.a = Math.PI - b.a;
+    if (b.y < 0 || b.y > H * 0.8) b.a = -b.a;
+    b.x = Math.max(0, Math.min(W, b.x)); b.y = Math.max(0, Math.min(H * 0.8, b.y));
+  }
+}
+
+function esagono(x, y, r){
+  cx.beginPath();
+  for (let i = 0; i < 6; i++){ const a = Math.PI / 6 + i * Math.PI / 3; cx[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a)); }
+  cx.closePath();
+}
+function disegna(){
+  cx.fillStyle = '#0e0a06'; cx.fillRect(0, 0, W, H);
+  for (const c of celle){
+    esagono(c.x, c.y, R * 0.94);
+    if (c.stato === 'sana') cx.fillStyle = '#b8873f';
+    else if (c.stato === 'malata') cx.fillStyle = '#6f6a3a';
+    else if (c.stato === 'aperta') cx.fillStyle = '#2a1c0e';
+    else cx.fillStyle = '#16100a';
+    cx.fill(); cx.strokeStyle = '#5a3d1c'; cx.lineWidth = R * 0.09; cx.stroke();
+    if (c.stato === 'aperta'){ cx.fillStyle = '#d9d0b0'; cx.beginPath(); cx.ellipse(c.x, c.y, R * 0.42, R * 0.28, 0.4, 0, 6.28); cx.fill(); }
+    if (c.stato === 'malata'){ cx.strokeStyle = 'rgba(40,30,10,.7)'; cx.lineWidth = R * 0.06; for (let k = 0; k < 3; k++){ cx.beginPath(); cx.arc(c.x + (k - 1) * R * 0.25, c.y + ((k % 2) - 0.5) * R * 0.3, R * 0.12, 0, 6.28); cx.stroke(); } }
+    if (c.stato === 'malata' && c.lavoro > 0){ cx.fillStyle = 'rgba(30,20,10,' + c.lavoro + ')'; esagono(c.x, c.y, R * 0.6 * c.lavoro); cx.fill(); }
+  }
+  for (const c of celle) if (c.odore > 0.02){
+    const g = cx.createRadialGradient(c.x, c.y, 0, c.x, c.y, R * 3.2);
+    g.addColorStop(0, 'rgba(160,210,90,' + (0.45 * c.odore) + ')'); g.addColorStop(1, 'rgba(160,210,90,0)');
+    cx.fillStyle = g; cx.fillRect(c.x - R * 3.2, c.y - R * 3.2, R * 6.4, R * 6.4);
+  }
+  for (const b of api){
+    cx.save(); cx.translate(b.x, b.y); cx.rotate(b.a);
+    const col = b.apre && b.porta ? '#f2c14e' : b.apre ? '#e89a3a' : b.porta ? '#f0d890' : '#a7793a';
+    cx.fillStyle = col; cx.beginPath(); cx.ellipse(0, 0, R * 0.38, R * 0.17, 0, 0, 6.28); cx.fill();
+    cx.fillStyle = '#2a1a0a'; cx.fillRect(-R * 0.1, -R * 0.16, R * 0.06, R * 0.32); cx.fillRect(-R * 0.25, -R * 0.14, R * 0.06, R * 0.28);
+    if (b.carico > 0){ cx.fillStyle = '#d9d0b0'; cx.beginPath(); cx.arc(R * 0.45, 0, R * 0.16, 0, 6.28); cx.fill(); }
+    cx.restore();
+  }
+  conta.innerHTML = 'malate · sick ' + nMalate + '<br>scoperchiate · uncapped ' + nAperte + '<br>portate via · removed ' + nVuotate +
+    '<br><span style="color:#e89a3a">●</span> apre · uncaps &nbsp;<span style="color:#f0d890">●</span> porta · removes<br><span style="color:#f2c14e">●</span> entrambe · both &nbsp;<span style="color:#a7793a">●</span> nessuna · neither';
+}
+function ciclo(t){
+  const dt = Math.min(0.1, (t - ultimo) / 1000); ultimo = t;
+  passo(dt); disegna(); requestAnimationFrame(ciclo);
+}
+// la prima cella malata subito, perché chi entra veda qualcosa
+requestAnimationFrame(ciclo);
+})();
+</script>
+</body>
+</html>
